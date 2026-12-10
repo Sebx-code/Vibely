@@ -1,0 +1,200 @@
+package org.example.tinder.live
+
+import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.example.tinder.api.*
+import org.example.tinder.data.*
+import org.example.tinder.ui.*
+import kotlin.random.Random
+
+class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
+    var accountDeletionPending by mutableStateOf(false)
+    var profileDraft: ProfileDraft? = null
+    var recommendationQuery by mutableStateOf<String?>(null)
+    val readReceipts=mutableSetOf<String>()
+    var authenticated by mutableStateOf(false)
+    var needsProfile by mutableStateOf(false)
+    var me by mutableStateOf<UserProfileResponse?>(null)
+    var destination by mutableStateOf(Destination.Discovery)
+    var busy by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var notice by mutableStateOf<String?>(null)
+    var profiles by mutableStateOf<List<DiscoveryProfile>>(emptyList())
+    var nextCursor by mutableStateOf<String?>(null)
+    var discoveryUnavailable by mutableStateOf(false)
+        private set
+    var locationRequired by mutableStateOf(false)
+    var category by mutableStateOf<String?>(null)
+    var conversations by mutableStateOf<List<ConversationResponse>>(emptyList())
+    var selected by mutableStateOf<ConversationResponse?>(null)
+    var matched by mutableStateOf<DiscoveryProfile?>(null)
+    val drafts = mutableStateMapOf<String,String>()
+    val messages = mutableStateMapOf<String,List<MessageResponse>>()
+    val failed = mutableStateMapOf<String,SendMessageRequest>()
+    val photos = mutableStateMapOf<String,Int>()
+    private var revision = 0L
+    fun action(work: suspend ()->Unit) {
+        if(busy) return
+        revision++;busy=true;error=null;notice=null
+        scope.launch {
+            try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
+                if(e is ApiFailure && e.code=="account_deleting") accountDeletionPending=true
+                error = when (e) {
+                    is ApiFailure -> e.message
+                    is IllegalArgumentException -> "Impossible de traiter ces informations. Vérifiez votre saisie et réessayez."
+                    else -> "Connexion impossible. Vérifiez votre connexion Internet et réessayez."
+                }
+                if(api.session==null) authenticated=false
+            } finally {busy=false}
+        }
+    }
+    fun login(email: String,password: String,create: Boolean) = action {
+        api.signIn(email,password,create)
+        profileDraft=null;recommendationQuery=null;readReceipts.clear()
+        me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null;matched=null
+        drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
+        authenticated=true
+        loadAccount()
+    }
+    suspend fun loadAccount() {
+        try {me=api.me();needsProfile=false} catch(e: ApiFailure) {
+            if(e.status==404) {needsProfile=true;return} else throw e
+        }
+        val failures=mutableListOf<String>()
+        suspend fun section(label: String, work: suspend ()->Unit) {
+            try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
+                if(api.session==null) throw e
+                failures+=label
+            }
+        }
+        section("Découverte") {loadDiscovery()}
+        section("Conversations") {conversations=api.conversations()}
+        if(failures.isNotEmpty()) error="Chargement incomplet : ${failures.joinToString()}. Réessayez avec Actualiser."
+    }
+    suspend fun loadDiscovery(append: Boolean=false) {
+        val query=recommendationQuery
+        val cursor = if (append) nextCursor else null
+        val page = try {
+            if (query == null) api.discovery(cursor, category) else {
+                val result = api.recommend(query, cursor)
+                DiscoveryResponse(result.profiles, result.nextCursor, result.locationRequired)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            discoveryUnavailable = true
+            throw e
+        }
+        discoveryUnavailable = false
+        profiles=if(append) (profiles+page.profiles).distinctBy {it.user.uid} else page.profiles
+        nextCursor=page.nextCursor;locationRequired=page.locationRequired
+    }
+    suspend fun refreshEmptyDiscovery() {
+        if (busy || !authenticated || me?.isActive != true || profiles.isNotEmpty() ||
+            category != null || recommendationQuery != null) return
+        val version = revision
+        val page = try {
+            api.discovery()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (version == revision) {
+                discoveryUnavailable = true
+                if (api.session == null) authenticated = false
+            }
+            return
+        }
+        if (version != revision || profiles.isNotEmpty() || category != null || recommendationQuery != null) return
+        profiles = page.profiles
+        nextCursor = page.nextCursor
+        discoveryUnavailable = false
+    }
+    fun swipe(profile: DiscoveryProfile,direction: String) = action {
+        val response=api.swipe(profile.user.uid,direction)
+        profiles=profiles.filterNot {it.user.uid==profile.user.uid}
+        if(response.matched && response.matchId!=null) {
+            matched=profile
+            conversations=api.conversations()
+        }
+        if(profiles.isEmpty() && nextCursor!=null) loadDiscovery(true)
+    }
+    fun open(conversation: ConversationResponse) = action {
+        selected=conversation;destination=Destination.Messages
+        messages[conversation.id]=api.messages(conversation.id)
+    }
+    suspend fun poll() {
+        if(busy || !authenticated || needsProfile) return
+        val version=revision
+        val current=selected
+        try {
+            val updated=api.conversations()
+            val incoming=if(current!=null && updated.any {it.id==current.id}) api.messages(current.id) else null
+            if(busy || revision!=version || selected?.id!=current?.id) return
+            conversations=updated
+            if(current!=null) {
+                if(incoming==null) {selected=null;messages.remove(current.id)}
+                else messages[current.id]=incoming
+            }
+        } catch(e: CancellationException) {throw e} catch(e: Exception) {
+            if(busy || revision!=version) return
+            error=if(e is ApiFailure) e.message else "Actualisation interrompue. Nouvelle tentative automatique dans quelques secondes."
+            if(e is ApiFailure && e.status in listOf(403,404,409)) selected=null
+            if(api.session==null) authenticated=false
+        }
+    }
+    fun send(conversationId: String,retry: Boolean=false) = action {
+        val request=if(retry) failed[conversationId] ?: return@action else {
+            val text=drafts[conversationId]?.trim().orEmpty()
+            if(text.isEmpty()) return@action
+            SendMessageRequest(text, "${kotlin.time.Clock.System.now().toEpochMilliseconds()}-${Random.nextLong().toULong()}")
+        }
+        failed[conversationId]=request
+        val response=api.send(conversationId,request)
+        messages[conversationId]=(listOf(response)+messages[conversationId].orEmpty()).distinctBy {it.id}
+        failed.remove(conversationId)
+        if(drafts[conversationId]?.trim()==request.content) drafts[conversationId]=""
+        conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
+    }
+    fun signOut() {
+        revision++
+        destination = Destination.Discovery
+        category = null
+        nextCursor = null
+        locationRequired = false
+        discoveryUnavailable = false
+        error = null
+        notice = null
+        api.signOut();accountDeletionPending=false;authenticated=false;needsProfile=false;me=null;profileDraft=null
+        drafts.clear();messages.clear();failed.clear();photos.clear();readReceipts.clear()
+        profiles=emptyList();conversations=emptyList();selected=null;matched=null;recommendationQuery=null
+    }
+    suspend fun markVisibleRead(conversationId: String, visibleIds: Set<String>) {
+        val incoming=messages[conversationId].orEmpty().filter {it.id in visibleIds && it.senderId!=api.session?.uid && it.readAt==null && it.id !in readReceipts}
+        for(message in incoming) {
+            try {api.markRead(conversationId,message.id);readReceipts+=message.id}
+            catch(e: CancellationException) {throw e}
+            catch(_: Exception) {return} // Retry on the next visibility/poll tick.
+        }
+    }
+    fun safety(uid: String,action: String,reason: String,details: String,done: ()->Unit) = this.action {
+        when(action) {
+            "block" -> api.block(uid)
+            "unmatch" -> api.unmatch(conversations.firstOrNull {it.otherUser.uid==uid}?.matchId ?: throw IllegalArgumentException("Match introuvable"))
+            "report" -> api.report(uid,reason,details)
+        }
+        if(action!="report") {
+            photos.clear()
+            profiles=profiles.filterNot {it.user.uid==uid}
+            conversations=conversations.filterNot {it.otherUser.uid==uid}
+            if(selected?.otherUser?.uid==uid) selected=null
+        }
+        notice = when (action) {
+            "report" -> "Signalement transmis."
+            "block" -> "Profil bloqué."
+            else -> "Match retiré."
+        }
+        done()
+    }
+}

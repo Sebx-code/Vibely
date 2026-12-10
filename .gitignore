@@ -1,0 +1,15 @@
+.DS_Store
+/build/
+/uploads/
+/kotlin.backup
+*-debug.log
+__pycache__/
+xcuserdata/
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml
+.env
+.env.local
+service-account*.json
+*-firebase-adminsdk-*.json
+*.keystore
+*.jks

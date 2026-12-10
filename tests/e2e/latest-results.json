@@ -1,0 +1,382 @@
+{
+  "environment": "local Firebase emulators, demo-tinder-e2e",
+  "checks": [
+    {
+      "name": "Auth emulator reachable",
+      "passed": true
+    },
+    {
+      "name": "Create auth account A",
+      "passed": true
+    },
+    {
+      "name": "POST /api/users",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me/interests",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "First account sees no sample profiles",
+      "passed": true
+    },
+    {
+      "name": "GET /api/conversations",
+      "passed": true
+    },
+    {
+      "name": "First account sees no sample conversations",
+      "passed": true
+    },
+    {
+      "name": "Create auth account B",
+      "passed": true
+    },
+    {
+      "name": "POST /api/users",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me/interests",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Reciprocal discovery A",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/O8ZlRdvgiEuoO0CH65YDIDLqpYRw",
+      "passed": true
+    },
+    {
+      "name": "Private profile fields excluded",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Reciprocal discovery B",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/oBYGpyon3lo1l4W1vWIf9Bd9hz8A",
+      "passed": true
+    },
+    {
+      "name": "Private profile fields excluded",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Different cities and preferences allow discovery A",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Different cities and preferences allow discovery B",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Missing city allows discovery A",
+      "passed": true
+    },
+    {
+      "name": "GET /api/discovery",
+      "passed": true
+    },
+    {
+      "name": "Missing city allows discovery B",
+      "passed": true
+    },
+    {
+      "name": "POST /api/recommendations",
+      "passed": true
+    },
+    {
+      "name": "Recommendation finds B",
+      "passed": true
+    },
+    {
+      "name": "POST /api/help",
+      "passed": true
+    },
+    {
+      "name": "Help sources available",
+      "passed": true
+    },
+    {
+      "name": "POST /api/users/me/photos/upload?displayOrder=0",
+      "passed": true
+    },
+    {
+      "name": "POST /api/users/me/photos/upload?displayOrder=1",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me/photos/FQRfL1CkUxm901dB3pQh/primary",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Primary photo first",
+      "passed": true
+    },
+    {
+      "name": "Photo bytes fetched",
+      "passed": true
+    },
+    {
+      "name": "DELETE /api/users/me/photos/FQRfL1CkUxm901dB3pQh",
+      "passed": true
+    },
+    {
+      "name": "GET /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Primary replacement",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Hidden profile inaccessible",
+      "passed": true
+    },
+    {
+      "name": "Hidden photo inaccessible",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Simultaneous reciprocal likes",
+      "passed": true
+    },
+    {
+      "name": "POST /api/swipes",
+      "passed": true
+    },
+    {
+      "name": "Swipe retry returns match",
+      "passed": true
+    },
+    {
+      "name": "GET /api/conversations",
+      "passed": true
+    },
+    {
+      "name": "GET /api/conversations",
+      "passed": true
+    },
+    {
+      "name": "Exactly one shared conversation",
+      "passed": true
+    },
+    {
+      "name": "POST /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages",
+      "passed": true
+    },
+    {
+      "name": "POST /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages",
+      "passed": true
+    },
+    {
+      "name": "Message retry deduplicated",
+      "passed": true
+    },
+    {
+      "name": "GET /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages",
+      "passed": true
+    },
+    {
+      "name": "Recipient sees exactly one message",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages/a94c02e3e9523df494e689ba1c79e2de9ca2670d9f41d8e8c52ffeecde262da8/read",
+      "passed": true
+    },
+    {
+      "name": "GET /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages",
+      "passed": true
+    },
+    {
+      "name": "Sender sees read receipt",
+      "passed": true
+    },
+    {
+      "name": "Conflicting retry is a client error",
+      "passed": true
+    },
+    {
+      "name": "POST /api/conversations/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/messages",
+      "passed": true
+    },
+    {
+      "name": "POST /api/reports",
+      "passed": true
+    },
+    {
+      "name": "PUT /api/matches/9952384ff697afcbddb7a65f251b9c93bf24efac3d8344b73bb518f02375bc3e/unmatch",
+      "passed": true
+    },
+    {
+      "name": "Unmatch prevents messages",
+      "passed": true
+    },
+    {
+      "name": "POST /api/blocks",
+      "passed": true
+    },
+    {
+      "name": "Blocked profile A",
+      "passed": true
+    },
+    {
+      "name": "Blocked profile B",
+      "passed": true
+    },
+    {
+      "name": "Blocked photo denied",
+      "passed": true
+    },
+    {
+      "name": "DELETE /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Emulator rejects deleted identity on retry",
+      "passed": true
+    },
+    {
+      "name": "Deletion completed",
+      "passed": true
+    },
+    {
+      "name": "Old token rejected",
+      "passed": true
+    },
+    {
+      "name": "Deleted auth account cannot sign in",
+      "passed": true
+    },
+    {
+      "name": "DELETE /api/users/me",
+      "passed": true
+    },
+    {
+      "name": "Emulator rejects deleted identity on retry",
+      "passed": true
+    },
+    {
+      "name": "Deletion completed",
+      "passed": true
+    },
+    {
+      "name": "Old token rejected",
+      "passed": true
+    },
+    {
+      "name": "Deleted auth account cannot sign in",
+      "passed": true
+    },
+    {
+      "name": "Uploaded files removed",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: users",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: user_photos",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: user_interests",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: swipes",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: matches",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: conversations",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: messages",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: blocks",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: reports",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: subscriptions",
+      "passed": true
+    },
+    {
+      "name": "No orphan documents: interaction_pairs",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

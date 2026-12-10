@@ -1,0 +1,44 @@
+product: jvm/app
+
+dependencies:
+  # Modules internes
+  - //core
+
+  # Ktor Server
+  - $ktor.server.core
+  - $ktor.server.netty
+
+  # Sérialisation JSON
+  - $ktor.server.contentNegotiation
+  - io.ktor:ktor-serialization-kotlinx-json
+  - $kotlin.serialization.json
+
+  # Gestion des erreurs
+  - $ktor.server.statusPages
+
+  # Communication avec le frontend Web
+  - io.ktor:ktor-server-cors
+
+  # Authentification et sécurité
+  - io.ktor:ktor-server-auth
+
+  # Communication en temps réel
+  - io.ktor:ktor-server-websockets
+
+  # Journalisation
+  - $libs.logback.classic
+
+  # Firebase
+  - com.google.firebase:firebase-admin:9.12.0
+
+settings:
+  ktor: enabled
+
+  kotlin:
+    serialization: enabled
+
+  jvm:
+    mainClass: org.example.tinder.server.ApplicationKt
+
+test-dependencies:
+  - $ktor.server.testHost
