@@ -24,7 +24,7 @@ class HelpService(document: String, private val generate: (suspend (String, List
     suspend fun answer(question: String): HelpResponse {
         require(question.trim().length in 3..500) {"Posez une question de 3 à 500 caractères."}
         val found=retrieve(question)
-        if(found.isEmpty()) return HelpResponse("Je n’ai pas trouvé de passage pertinent. Essayez une question sur les photos, les matchs, les messages ou la ville.",false,emptyList())
+        if(found.isEmpty()) return HelpResponse("Je n’ai pas trouvé de passage pertinent. Essayez une question sur les photos, les profils ou les messages.",false,emptyList())
         val generator=generate ?: return HelpResponse("Voici les passages de l’aide qui correspondent à votre question.",false,found)
         return try {
             HelpResponse(generator(question,found),true,found)

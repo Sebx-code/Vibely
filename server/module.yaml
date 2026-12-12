@@ -28,6 +28,9 @@ dependencies:
   # Journalisation
   - $libs.logback.classic
 
+  - org.postgresql:postgresql:42.7.15
+  - com.zaxxer:HikariCP:7.1.0
+
   # Firebase
   - com.google.firebase:firebase-admin:9.12.0
 

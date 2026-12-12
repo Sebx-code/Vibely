@@ -1,0 +1,190 @@
+package org.example.tinder.server.service
+
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlinx.coroutines.*
+import org.example.tinder.api.*
+import org.example.tinder.server.exception.*
+import org.example.tinder.server.repository.*
+import org.example.tinder.server.integration.supabase.CampusGateway
+
+internal class CampusService(private val db: CampusDatabase, private val gateway: CampusGateway) {
+    private fun denied(): Nothing = throw ForbiddenException("Accès interdit.")
+    private fun absent(): Nothing = throw ResourceNotFoundException("Élément introuvable.")
+    private fun conflict(): Nothing = throw ConflictException("Cette opération n’est plus disponible.")
+    private suspend fun <T> student(actor: UUID, work: CampusQueries.() -> T) = db.tx(actor) {
+        if (state()!="VERIFIED") denied()
+        work()
+    }
+    private suspend fun <T> admin(actor: UUID, work: CampusQueries.() -> T) = db.tx(actor) {
+        if (!reviewer()) denied()
+        work()
+    }
+    private fun CampusQueries.requireMember(circle: UUID) {
+        if (member(circle) !in setOf("OWNER","ADMIN","MEMBER")) denied()
+    }
+    private fun CampusQueries.requireOther(target: UUID) {
+        require(target!=uid)
+        if (!visible(target)) denied()
+    }
+    private fun CampusQueries.requireChat(id: UUID) {
+        val other = lockConnection(id) ?: denied()
+        if (state(other)!="VERIFIED" || !allowedPair(other)) denied()
+    }
+    suspend fun deleteAccount(actor: UUID) {
+        db.tx(actor) { if (reviewer()) denied() }
+        gateway.deleteAccount(actor)
+    }
+    suspend fun me(actor: UUID) = db.tx(actor) { profile() ?: absent() }
+    suspend fun register(actor: UUID, request: CreateUserRequest) {
+        val date = request.birthDate.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: throw ValidationException("Date invalide.")
+        val today = LocalDate.now(ZoneOffset.UTC)
+        require(date in today.minusYears(110)..today.minusYears(18))
+        db.tx(actor) { create(request.displayName.trim(),date,request.bio) }
+    }
+    suspend fun edit(actor: UUID, request: UpdateUserRequest) {
+        db.tx(actor) { if (update(request)!=1) absent() }
+    }
+    suspend fun interests(actor: UUID, values: List<String>) {
+        require(values.size<=20 && values.all { it.trim().length in 1..48 })
+        db.tx(actor) { profileLock() ?: absent(); replaceInterests(values.map(String::trim).toSet()) }
+    }
+    suspend fun verification(actor: UUID) = db.tx(actor) { verification() }
+    suspend fun pending(actor: UUID) = admin(actor) { pending() }
+    suspend fun proof(actor: UUID, owner: UUID, id: UUID) =
+        gateway.download(admin(actor) { proof(owner,id) ?: absent() })
+
+    private suspend fun <T> upload(path: String, raw: ByteArray, save: suspend () -> T): T {
+        val jpeg = withContext(Dispatchers.Default) { studentProofJpeg(raw) }
+        return withContext(NonCancellable) {
+            gateway.upload(path,jpeg)
+            try { save() } catch (e: Exception) {
+                try { gateway.delete(path) } catch (_: Exception) {
+                    db.tx(system) { scheduleRemoval(path) }
+                }
+                throw e
+            }
+        }
+    }
+    suspend fun submit(actor: UUID, bytes: ByteArray): VerificationState {
+        fun CampusQueries.checkSubmission() {
+            if (state() !in setOf("UNVERIFIED","REJECTED","EXPIRED")) conflict()
+        }
+        db.tx(actor) { profileLock() ?: absent(); checkSubmission() }
+        val id = UUID.randomUUID()
+        val path = "student-verifications/$actor/$id.jpg"
+        return upload(path,bytes) {
+            db.tx(actor) {
+                profileLock() ?: absent()
+                checkSubmission()
+                submit(id,path)
+                verification()
+            }
+        }
+    }
+    suspend fun decide(actor: UUID, owner: UUID, body: ReviewDecision) = admin(actor) {
+        if (actor==owner) denied()
+        require(body.reason.length<=240 && (body.approve || body.reason.isNotBlank()))
+        profileLock(owner) ?: absent()
+        val path = decision(owner,UUID.fromString(body.submissionId),body) ?: conflict()
+        scheduleRemoval(path)
+        VerificationState(if(body.approve) StudentStatus.APPROVED else StudentStatus.REJECTED,body.reason.takeUnless { body.approve })
+    }
+    private val system = UUID(0,0)
+    suspend fun clean() {
+        db.tx(system) { expireProofs(); removals() }.forEach { path ->
+            try {
+                gateway.delete(path)
+                db.tx(system) { removed(path) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* persist for next scheduled batch */ }
+        }
+    }
+    suspend fun addPhoto(actor: UUID, bytes: ByteArray, order: Int, primary: Boolean): PhotoResponse {
+        require(order in 0..8)
+        val id = UUID.randomUUID()
+        val path = "avatars/$actor/$id.jpg"
+        return upload(path,bytes) {
+            db.tx(actor) {
+                profileLock() ?: absent()
+                avatar(id,path,order,primary)
+                PhotoResponse(id.toString(),"/api/photos/avatar/$id",order,primary)
+            }
+        }
+    }
+    suspend fun photo(actor: UUID, id: UUID, avatar: Boolean): ByteArray {
+        val path = if (avatar) db.tx(actor) { avatarPath(id) } else student(actor) { post(id)?.second }
+        return gateway.download(path ?: absent())
+    }
+    suspend fun primary(actor: UUID,id: UUID) = db.tx(actor) { profileLock() ?: absent(); if(makePrimary(id)!=1) absent() }
+    suspend fun deletePhoto(actor: UUID,id: UUID) = db.tx(actor) { scheduleRemoval(removePhoto(id) ?: absent()) }
+
+    suspend fun feed(actor: UUID, circle: UUID?, before: UUID?) = student(actor) {
+        if(circle!=null) requireMember(circle)
+        if(before!=null && (post(before) ?: absent()).first != circle) absent()
+        feed(circle,before)
+    }
+    suspend fun publish(actor: UUID,circle: UUID?,body: String,photo: ByteArray? = null): CommunityPost {
+        val text = body.trim()
+        require(text.length<=500 && (photo!=null || text.isNotEmpty()))
+        val id = UUID.randomUUID()
+        suspend fun save(path: String?) = student(actor) {
+            if(circle!=null) requireMember(circle)
+            publish(id,circle,text,path)
+            feed(circle,null,id).single()
+        }
+        if(photo==null) return save(null)
+        student(actor) { if(circle!=null) requireMember(circle) }
+        val path = "post-media/$actor/$id.jpg"
+        return upload(path,photo) { save(path) }
+    }
+    suspend fun comments(actor: UUID,id: UUID) = student(actor) { post(id) ?: absent(); comments(id) }
+    suspend fun comment(actor: UUID,id: UUID,text: String) = student(actor) {
+        post(id) ?: absent(); require(text.trim().length in 1..500); comment(id,text.trim())
+    }
+    suspend fun react(actor: UUID,id: UUID) = student(actor) { post(id) ?: absent(); reaction(id) }
+    suspend fun report(actor: UUID,id: UUID,reason: String,isPost: Boolean) = student(actor) {
+        require(reason.trim().length in 1..500)
+        if(isPost) { post(id) ?: absent(); report(id,null,reason) }
+        else { require(id!=uid); report(null,id,reason) }
+    }
+    suspend fun circles(actor: UUID) = student(actor) { circles() }
+    suspend fun createCircle(actor: UUID, body: NewCircle) = student(actor) {
+        val id = UUID.randomUUID()
+        createCircle(id,body.name.trim(),body.description.trim())
+        CircleDto(id.toString(),body.name.trim(),body.description.trim(),"OWNER")
+    }
+    suspend fun invite(actor: UUID, circle: UUID, target: UUID) = student(actor) {
+        if (member(circle) !in setOf("OWNER","ADMIN")) denied()
+        requireOther(target)
+        invite(circle,target)
+    }
+    suspend fun join(actor: UUID,circle: UUID) = student(actor) { if(accept(circle)!=1) denied() }
+    suspend fun explore(actor: UUID,cursor: UUID?,interest: String?) = student(actor) {
+        val users = people(false,cursor,interest)
+        DiscoveryResponse(users.take(30).map { DiscoveryProfile(it) },if(users.size>30) users[29].uid else null)
+    }
+    suspend fun requests(actor: UUID) = student(actor) { people(true,null,null) }
+    suspend fun friend(actor: UUID,target: UUID,accept: Boolean) = student(actor) {
+        requireOther(target)
+        if (accept) { if(confirm(target)!=1) conflict() } else friends(target)
+    }
+    suspend fun block(actor: UUID,target: UUID) = student(actor) { require(uid!=target); block(target) }
+    suspend fun disconnect(actor: UUID,id: UUID) = student(actor) { if(disconnect(id)!=1) denied() }
+    suspend fun chats(actor: UUID) = student(actor) { conversations() }
+    suspend fun messages(actor: UUID,id: UUID) = student(actor) { requireChat(id); messages(id) }
+    suspend fun send(actor: UUID,id: UUID,body: SendMessageRequest) = student(actor) {
+        requireChat(id)
+        require(body.messageType=="TEXT" && body.content.trim().length in 1..2000)
+        val key = body.clientMessageId ?: UUID.randomUUID().toString()
+        require(key.length in 1..100)
+        send(id,body.content.trim(),key).also { if(it.content!=body.content.trim()) conflict() }
+    }
+    suspend fun read(actor: UUID,id: UUID,message: UUID) = student(actor) { requireChat(id); if(read(id,message)!=1) absent() }
+    suspend fun overview(actor: UUID) = admin(actor) { overview() }
+    suspend fun audit(actor: UUID) = admin(actor) { audit() }
+    suspend fun reports(actor: UUID) = admin(actor) { reports() }
+    suspend fun resolve(actor: UUID,id: UUID,remove: Boolean) = admin(actor) { if(!resolve(id,remove)) conflict() }
+}

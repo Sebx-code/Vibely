@@ -18,6 +18,9 @@ import org.example.tinder.server.routes.*
 import org.example.tinder.server.controller.studentCommunityRoutes
 
 fun main() {
+    val provider = System.getenv("VIBELY_BACKEND") ?: if (System.getenv("FIRESTORE_EMULATOR_HOST") != null) "firebase" else "supabase"
+    if (provider == "supabase") return startCampus()
+    require(provider=="firebase") { "VIBELY_BACKEND invalide" }
     FirebaseService.initialize()
     val maintenance=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     maintenance.launch {
