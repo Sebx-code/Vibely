@@ -1,37 +1,18 @@
 # Tinder
 
-This project is targeting Android, Desktop (JVM), iOS, Web, Server, built with
-the [Kotlin Toolchain](https://kotlin-toolchain.org/latest/).
+L’application étudiante cible Android et iOS avec Kotlin Multiplatform et Compose. La console de vérification est une application Next.js dans `admin/`. Les deux utilisent le serveur Ktor et Firebase. Les anciens clients web et bureau ne figurent plus dans les modules distribués.
 
-- [/app/androidApp](./app/androidApp) contains the Android application.
-- [/app/desktopApp](./app/desktopApp) contains the desktop (JVM) application.
-- [/app/iosApp](./app/iosApp) contains the iOS application.
-- [/app/shared](./app/shared) holds the code shared across your applications — Compose UI,
-  business logic, and platform-specific implementations. [src](./app/shared/src) is for common code;
-  the
-  sibling `src@<platform>` folders (for example `src@android`) hold code compiled only for the
-  platform named in the
-  folder.
-- [/app/webApp](./app/webApp) contains the web application, compiled to WebAssembly with
-  Kotlin/Wasm.
-- [/core](./core) holds the code shared across the project.
-- [/server](./server) contains the Ktor server application.
+## Lancement
 
-The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) scripts in the project root are
-self-bootstrapping wrappers for
-the Kotlin Toolchain: they download the pinned toolchain version on first use, so no separate
-installation is required.
-Build the whole project with `./kotlin build`.
+Configurer le compte administrateur, la console et les règles Firestore selon le [guide du parcours étudiant](docs/VERIFICATION_ETUDIANTE.md).
 
-### Running
+```sh
+./kotlin run -m server
+./kotlin run -m androidApp
+./kotlin run -m iosApp
+```
 
-Run each module from the command line:
-
-- Android app: `./kotlin run -m androidApp`
-- Desktop app: `./kotlin run -m desktopApp`
-- iOS app: `./kotlin run -m iosApp`
-- Web app: `./kotlin run -m webApp`
-- Server: `./kotlin run -m server`
+Lancer chaque commande dans un terminal distinct. Le répertoire `app/shared/` contient le code mobile commun, `core/` les contrats et `server/` le backend.
 
 ### Testing
 
@@ -55,16 +36,7 @@ Start the backend using your existing Application Default Credentials configurat
 ./kotlin run -m server
 ```
 
-In another terminal:
-
-```sh
-./kotlin run -m desktopApp --no-compose-hot-reload
-# Or the browser target:
-./kotlin run -m webApp --port 8081 --no-open-browser
-```
-
-Desktop/Web defaults to `http://127.0.0.1:8082`, Android emulator to
-`http://10.0.2.2:8082`, and iOS simulator to `http://localhost:8082`.
+Android emulator defaults to `http://10.0.2.2:8082`, and iOS simulator to `http://localhost:8082`.
 For a physical device, set the reachable HTTPS backend address in the target’s
 `app/shared/src@<platform>/data/ApiConfig.kt` before building.
 The JVM default can be overridden with `TINDER_API_URL`.
@@ -111,10 +83,7 @@ Android/iOS permit local development HTTP; remote API URLs require HTTPS.
 - Existing HTTPS photo URLs render with a bounded download and retry. Raw Storage object
   paths show a placeholder until a media URL resolver/upload service is configured. Received-likes listing, Rewind and Boost are not exposed
   as live actions.
-- Browser rendering still requires working WebGL. The previously diagnosed Chrome GPU
-  initialization failure is independent of API connectivity.
-- iOS app packaging previously failed on the existing AppIcon catalog; compiling shared
-  iOS code does not validate installation on a device.
+- The iOS simulator arm64 build produces Tinder.app. Xcode warns that a bundled ICU object targets iOS 18.5 while the project targets 18.0. The student verification flow has not been exercised on a physical iPhone.
 
 ### Tests
 

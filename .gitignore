@@ -13,3 +13,6 @@ service-account*.json
 *-firebase-adminsdk-*.json
 *.keystore
 *.jks
+
+/admin/node_modules/
+/admin/.next/

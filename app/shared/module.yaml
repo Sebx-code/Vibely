@@ -1,6 +1,6 @@
 product:
   type: kmp/lib
-  platforms: [ jvm, android, iosArm64, iosSimulatorArm64, wasmJs ]
+  platforms: [ jvm, android, iosArm64, iosSimulatorArm64 ]
 
 dependencies:
   - //core
@@ -21,9 +21,6 @@ dependencies@jvm:
 
 dependencies@ios:
   - io.ktor:ktor-client-darwin:3.6.0
-
-dependencies@wasmJs:
-  - io.ktor:ktor-client-js:3.6.0
 
 dependencies@android:
   - io.ktor:ktor-client-okhttp:3.6.0

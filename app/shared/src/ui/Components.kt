@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.*
             when (name) {
                 "heart", "Likes" -> { val p = Path().apply { moveTo(12f,21f); cubicTo(9f,18f,2f,13f,2f,8f); cubicTo(2f,2f,9f,1f,12f,6f); cubicTo(15f,1f,22f,2f,22f,8f); cubicTo(22f,13f,15f,18f,12f,21f); close() }; drawPath(p,color,style=s) }
                 "Discovery", "brand" -> { val p = Path().apply { moveTo(13f,1f); cubicTo(17f,8f,22f,9f,21f,15f); cubicTo(20f,25f,3f,25f,3f,14f); cubicTo(3f,10f,6f,7f,8f,6f); cubicTo(7f,11f,12f,12f,13f,1f); close() }; drawPath(p,color); drawCircle(Color.White.copy(alpha=.75f),3f,Offset(12f,16f)) }
+                "Feed" -> { drawRoundRect(color, Offset(3f,3f), Size(18f,18f), CornerRadius(3f), style=s); line(7f,8f,17f,8f); line(7f,12f,17f,12f); line(7f,16f,13f,16f) }
                 "Explore" -> { for (x in listOf(3f,14f)) for(y in listOf(3f,14f)) drawRoundRect(color,Offset(x,y),Size(7f,7f),CornerRadius(2f),style=s) }
                 "Messages" -> { drawRoundRect(color,Offset(2f,3f),Size(20f,15f),CornerRadius(5f),style=s); line(7f,18f,5f,22f); line(5f,22f,12f,18f); line(7f,9f,17f,9f); line(7f,13f,13f,13f) }
                 "Profile" -> { drawCircle(color,4f,Offset(12f,7f),style=s); drawArc(color,180f,180f,false,Offset(3f,14f),Size(18f,16f),style=s) }

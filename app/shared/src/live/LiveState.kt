@@ -10,6 +10,8 @@ import org.example.tinder.ui.*
 import kotlin.random.Random
 
 class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
+    var verification by mutableStateOf<VerificationState?>(null)
+    var feed by mutableStateOf<List<CommunityPost>>(emptyList())
     var accountDeletionPending by mutableStateOf(false)
     var profileDraft: ProfileDraft? = null
     var recommendationQuery by mutableStateOf<String?>(null)
@@ -17,7 +19,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     var authenticated by mutableStateOf(false)
     var needsProfile by mutableStateOf(false)
     var me by mutableStateOf<UserProfileResponse?>(null)
-    var destination by mutableStateOf(Destination.Discovery)
+    var destination by mutableStateOf(Destination.Feed)
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var notice by mutableStateOf<String?>(null)
@@ -53,6 +55,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     fun login(email: String,password: String,create: Boolean) = action {
         api.signIn(email,password,create)
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
+        verification=null;feed=emptyList();destination=Destination.Feed
         me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null;matched=null
         drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
         authenticated=true
@@ -62,6 +65,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         try {me=api.me();needsProfile=false} catch(e: ApiFailure) {
             if(e.status==404) {needsProfile=true;return} else throw e
         }
+        verification = api.verification()
+        if (verification?.status != StudentStatus.APPROVED) return
         val failures=mutableListOf<String>()
         suspend fun section(label: String, work: suspend ()->Unit) {
             try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
@@ -69,6 +74,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
                 failures+=label
             }
         }
+        section("Fil") {feed = api.feed()}
         section("Découverte") {loadDiscovery()}
         section("Conversations") {conversations=api.conversations()}
         if(failures.isNotEmpty()) error="Chargement incomplet : ${failures.joinToString()}. Réessayez avec Actualiser."
@@ -159,7 +165,9 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     }
     fun signOut() {
         revision++
-        destination = Destination.Discovery
+        verification = null
+        feed = emptyList()
+        destination = Destination.Feed
         category = null
         nextCursor = null
         locationRequired = false

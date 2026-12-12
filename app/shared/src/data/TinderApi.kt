@@ -144,6 +144,29 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     }
     suspend fun recommend(question: String, cursor: String? = null): RecommendationResponse = json.decodeFromString(request(HttpMethod.Post,"/api/recommendations",json.encodeToJsonElement(RecommendationRequest(question,cursor))))
     suspend fun help(question: String): HelpResponse = json.decodeFromString(request(HttpMethod.Post,"/api/help",json.encodeToJsonElement(HelpRequest(question))))
+    suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, "/api/student-verification"))
+    suspend fun feed(): List<CommunityPost> = json.decodeFromString(request(HttpMethod.Get, "/api/feed"))
+    suspend fun publish(text: String): CommunityPost =
+        json.decodeFromString(request(HttpMethod.Post, "/api/feed", json.encodeToJsonElement(NewPost(text))))
+
+    suspend fun submitProof(photo: PickedPhoto): VerificationState {
+        require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)
+        suspend fun send(bearer: String) = http.post(config.apiUrl.trimEnd('/') + "/api/student-verification") {
+            bearerAuth(bearer)
+            contentType(ContentType.parse(photo.mimeType))
+            setBody(photo.bytes)
+        }
+        val bearer = token()
+        var response = send(bearer)
+        if (response.status == HttpStatusCode.Unauthorized) response = send(token(rejected = bearer))
+        if (response.status == HttpStatusCode.Conflict) return verification()
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value, when (response.status.value) {
+            400, 413, 415 -> "Choisissez une photo JPEG ou PNG lisible, recadrée sur le justificatif (5 Mo maximum)."
+            else -> "Envoi interrompu. Vérifiez le statut de la demande avant de réessayer."
+        })
+        return json.decodeFromString(response.bodyAsText())
+    }
+
     suspend fun me(): UserProfileResponse = json.decodeFromString(request(HttpMethod.Get,"/api/users/me"))
     suspend fun createProfile(value: CreateUserRequest) {request(HttpMethod.Post,"/api/users",json.encodeToJsonElement(value))}
     suspend fun updateProfile(value: UpdateUserRequest) {request(HttpMethod.Put,"/api/users/me",json.encodeToJsonElement(value))}

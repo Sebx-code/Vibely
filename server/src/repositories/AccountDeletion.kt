@@ -1,6 +1,6 @@
 package org.example.tinder.server.repositories
 
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.AuthErrorCode
 import com.google.cloud.firestore.Query
@@ -59,6 +59,9 @@ class AccountDeletion {
             }
             fields.forEach {remove(db.collection(collection).whereEqualTo(it,uid))}
         }
+        db.collection("student_proofs").document(uid).delete().get()
+        db.collection("student_verifications").document(uid).delete().get()
+        remove(db.collection("community_posts").whereEqualTo("authorId",uid))
         db.collection("subscriptions").document(uid).delete().get()
         try {FirebaseService.auth.deleteUser(uid)} catch(e: FirebaseAuthException) {
             if(e.authErrorCode!=AuthErrorCode.USER_NOT_FOUND) throw e

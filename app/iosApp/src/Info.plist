@@ -31,7 +31,7 @@
             </dict>
         </dict>
         <key>NSPhotoLibraryUsageDescription</key>
-        <string>Choisissez des photos pour votre profil.</string>
+        <string>Choisissez une photo pour votre profil ou votre justificatif étudiant.</string>
         <key>UILaunchScreen</key>
         <dict />
         <key>UIApplicationSupportsIndirectInputEvents</key>

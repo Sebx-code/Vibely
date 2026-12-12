@@ -4,7 +4,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.example.tinder.api.*
 import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.plugins.authenticateFirebase
+import org.example.tinder.server.plugins.authenticateStudent
 import org.example.tinder.server.repositories.MatchRepository
 import org.example.tinder.server.repositories.UserRepository
 import org.example.tinder.server.utils.TimestampUtil
@@ -17,7 +17,7 @@ fun Route.matchRoutes() {
 
         // GET /api/matches - List my matches
         get {
-            val uid = authenticateFirebase() ?: return@get
+            val uid = authenticateStudent() ?: return@get
             val matches = matchRepo.getMatchesForUser(uid)
 
             val response = matches.map { match ->
@@ -41,7 +41,7 @@ fun Route.matchRoutes() {
 
         // PUT /api/matches/{matchId}/unmatch
         put("/{matchId}/unmatch") {
-            val uid = authenticateFirebase() ?: return@put
+            val uid = authenticateStudent() ?: return@put
             val matchId = call.parameters["matchId"]
                 ?: throw IllegalArgumentException("Missing matchId")
             val match = matchRepo.getMatch(matchId)

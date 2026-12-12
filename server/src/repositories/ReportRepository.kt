@@ -1,6 +1,6 @@
 package org.example.tinder.server.repositories
 
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.example.tinder.server.models.Report

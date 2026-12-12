@@ -8,6 +8,7 @@ import org.example.tinder.api.*
 import org.example.tinder.server.help.LocalHelp
 import org.example.tinder.server.help.HelpService
 import org.example.tinder.server.plugins.authenticateFirebase
+import org.example.tinder.server.plugins.authenticateStudent
 fun Route.helpRoutes() {
     post("/api/help") {
         authenticateFirebase() ?: return@post
@@ -18,7 +19,7 @@ fun Route.helpRoutes() {
         catch(e: Exception) {call.respond(HttpStatusCode.ServiceUnavailable,ApiError("help_unavailable","L’assistant est indisponible. Réessayez dans quelques instants."))}
     }
     post("/api/recommendations") {
-        val uid=authenticateFirebase() ?: return@post
+        val uid=authenticateStudent() ?: return@post
         val request=call.receive<RecommendationRequest>()
         require(request.question.trim().length in 3..500) {"Recherche de 3 à 500 caractères requise."}
         val page=discover(uid,request.cursor)

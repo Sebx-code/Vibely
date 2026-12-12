@@ -40,6 +40,10 @@ def main():
         ok(account,'/api/users','POST',{'displayName':'Test '+label,'birthDate':'1995-01-01','gender':gender,'interestedIn':['Femme' if gender=='Homme' else 'Homme'],'latitude':4.05,'longitude':9.7,'bio':'Musique et voyages','maxDistanceKm':50},201)
         ok(account,'/api/users/me/interests','PUT',['Musique','Voyages'])
         ok(account,'/api/users/me')
+        # Legacy social scenarios use preverified fixtures. The full review journey is tested separately.
+        verification_url = f"http://127.0.0.1:8085/v1/projects/{PROJECT}/databases/(default)/documents/student_verifications/{account['localId']}"
+        status,_ = request(verification_url, "PATCH", {"fields": {"status": {"stringValue": "APPROVED"}}}, "owner")
+        check("Seed verified fixture " + label, status == 200)
         if label=='A':
             check('First account sees no sample profiles',ok(account,'/api/discovery')['profiles']==[])
             check('First account sees no sample conversations',ok(account,'/api/conversations')==[])

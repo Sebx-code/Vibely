@@ -8,7 +8,7 @@ import org.example.tinder.api.*
 import org.example.tinder.server.models.Message
 import org.example.tinder.server.models.MessageType
 import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.plugins.authenticateFirebase
+import org.example.tinder.server.plugins.authenticateStudent
 import org.example.tinder.server.repositories.*
 import org.example.tinder.server.utils.TimestampUtil
 
@@ -22,7 +22,7 @@ fun Route.conversationRoutes() {
 
         // GET /api/conversations - List my conversations
         get {
-            val uid = authenticateFirebase() ?: return@get
+            val uid = authenticateStudent() ?: return@get
             val matches = matchRepo.getMatchesForUser(uid)
 
             val conversations = matches.mapNotNull { match ->
@@ -48,7 +48,7 @@ fun Route.conversationRoutes() {
 
         // GET /api/conversations/{id}/messages
         get("/{id}/messages") {
-            val uid = authenticateFirebase() ?: return@get
+            val uid = authenticateStudent() ?: return@get
             val conversationId = call.parameters["id"]
                 ?: throw IllegalArgumentException("Missing conversation id")
 
@@ -81,7 +81,7 @@ fun Route.conversationRoutes() {
 
         // POST /api/conversations/{id}/messages - Send a message
         post("/{id}/messages") {
-            val uid = authenticateFirebase() ?: return@post
+            val uid = authenticateStudent() ?: return@post
             val conversationId = call.parameters["id"]
                 ?: throw IllegalArgumentException("Missing conversation id")
             val request = call.receive<SendMessageRequest>()
@@ -136,7 +136,7 @@ fun Route.conversationRoutes() {
 
         // PUT /api/conversations/{id}/messages/{messageId}/read
         put("/{id}/messages/{messageId}/read") {
-            val uid = authenticateFirebase() ?: return@put
+            val uid = authenticateStudent() ?: return@put
             val messageId = call.parameters["messageId"]
                 ?: throw IllegalArgumentException("Missing messageId")
             val conversationId = call.parameters["id"] ?: throw IllegalArgumentException("Missing conversation id")

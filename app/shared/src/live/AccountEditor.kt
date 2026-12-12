@@ -604,7 +604,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     saved = true
                     clearLoc = false
                     state.notice = "Profil enregistré."
-                    state.loadDiscovery()
+                    state.loadAccount()
                 }
             }
 

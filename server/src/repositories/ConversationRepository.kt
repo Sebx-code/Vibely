@@ -1,7 +1,7 @@
 package org.example.tinder.server.repositories
 
 import com.google.cloud.Timestamp
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.example.tinder.server.models.Conversation

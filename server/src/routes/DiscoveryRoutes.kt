@@ -1,14 +1,14 @@
 package org.example.tinder.server.routes
 
 import com.google.cloud.firestore.FieldPath
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.example.tinder.api.*
 import org.example.tinder.server.models.User
-import org.example.tinder.server.plugins.authenticateFirebase
+import org.example.tinder.server.plugins.authenticateStudent
 import org.example.tinder.server.repositories.*
 import org.example.tinder.server.utils.*
 import kotlin.math.ceil
@@ -16,7 +16,7 @@ import kotlin.math.ceil
 /** Returns only public fields; precise coordinates and birthdays never leave this route. */
 fun Route.discoveryRoutes() {
     get("/api/discovery") {
-        val uid = authenticateFirebase() ?: return@get
+        val uid = authenticateStudent() ?: return@get
         call.respond(discover(uid,call.request.queryParameters["cursor"],call.request.queryParameters["interest"]))
     }
 }

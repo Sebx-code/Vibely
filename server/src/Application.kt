@@ -1,6 +1,6 @@
 package org.example.tinder.server
 
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
@@ -15,6 +15,7 @@ import org.example.tinder.server.plugins.configureCors
 import org.example.tinder.server.plugins.configureSerialization
 import org.example.tinder.server.plugins.configureStatusPages
 import org.example.tinder.server.routes.*
+import org.example.tinder.server.controller.studentCommunityRoutes
 
 fun main() {
     FirebaseService.initialize()
@@ -79,6 +80,7 @@ fun Application.module() {
         }
 
         // API Routes
+        studentCommunityRoutes()
         helpRoutes()
         discoveryRoutes()
         userRoutes()

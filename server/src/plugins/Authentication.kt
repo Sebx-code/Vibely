@@ -1,6 +1,7 @@
 package org.example.tinder.server.plugins
 
-import config.FirebaseService
+import org.example.tinder.server.config.FirebaseService
+import org.example.tinder.server.service.StudentCommunityService
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -45,3 +46,13 @@ suspend fun RoutingContext.authenticateFirebase(deletion: Boolean = false): Stri
 
 /** Convenience: get authenticated UID from call attributes */
 fun ApplicationCall.firebaseUid(): String = attributes[FirebaseUserKey]
+
+/** Only the server-side review record grants access to the community. */
+suspend fun RoutingContext.authenticateStudent(): String? {
+    val uid = authenticateFirebase() ?: return null
+    if (!StudentCommunityService().approved(uid)) {
+        call.respond(HttpStatusCode.Forbidden, org.example.tinder.api.ApiError("student_verification_required", "Vérifiez votre statut étudiant."))
+        return null
+    }
+    return uid
+}

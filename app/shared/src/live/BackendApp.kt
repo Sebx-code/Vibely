@@ -38,6 +38,7 @@ fun BackendApp(
             !state.authenticated -> "login"
             state.needsProfile -> "create_profile"
             state.me == null -> "loading"
+            state.verification?.status != org.example.tinder.api.StudentStatus.APPROVED -> "verification"
             else -> "shell"
         }
         AnimatedContent(
@@ -51,6 +52,7 @@ fun BackendApp(
             when (current) {
                 "login" -> LoginScreen(state)
                 "create_profile" -> AccountEditor(state, true)
+                "verification" -> VerificationScreen(state)
                 "loading" -> Box(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
                     contentAlignment = Alignment.Center
@@ -224,6 +226,7 @@ private fun LiveShell(
 
                     Box(Modifier.weight(1f)) {
                         when (state.destination) {
+                            Destination.Feed -> CommunityFeed(state)
                             Destination.Discovery -> LiveDiscovery(state, reducedMotion)
                             Destination.Explore -> ExploreScreen { interest ->
                                 state.action {

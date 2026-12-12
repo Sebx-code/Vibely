@@ -10,6 +10,12 @@ import java.util.concurrent.CompletionException
 
 fun Application.configureStatusPages() {
     install(StatusPages) {
+        exception<org.example.tinder.server.exception.BusinessException> { call, error ->
+            call.respond(HttpStatusCode.fromValue(error.status), ApiError(error.code, error.message.orEmpty()))
+        }
+        exception<io.ktor.server.plugins.BadRequestException> { call, _ ->
+            call.respond(HttpStatusCode.BadRequest, ApiError("bad_request", "Requête invalide."))
+        }
         exception<IllegalArgumentException> { call, cause ->
             call.respond(
                 HttpStatusCode.BadRequest,

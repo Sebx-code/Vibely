@@ -10,6 +10,7 @@ import org.example.tinder.api.*
 import org.example.tinder.server.models.User
 import org.example.tinder.server.models.UserPhoto
 import org.example.tinder.server.plugins.authenticateFirebase
+import org.example.tinder.server.plugins.authenticateStudent
 import org.example.tinder.server.repositories.UserRepository
 import org.example.tinder.server.repositories.AccountDeletion
 import org.example.tinder.server.repositories.BlockRepository
@@ -134,7 +135,7 @@ fun Route.userRoutes() {
 
         // GET /api/users/{uid} - Public profile (safe fields only - rule #6)
         get("/{uid}") {
-            val callerUid = authenticateFirebase() ?: return@get
+            val callerUid = authenticateStudent() ?: return@get
             val targetUid = call.parameters["uid"]
                 ?: throw IllegalArgumentException("Missing uid parameter")
 
@@ -285,6 +286,9 @@ fun Route.userRoutes() {
             ?: throw IllegalArgumentException("Missing photoId")
         require(PhotoStorage.isSafeId(photoId)) { "Invalid photoId" }
         val photo=userRepo.getPhoto(photoId) ?: throw NoSuchElementException("Photo not found")
+        if (uid != photo.userId && !org.example.tinder.server.service.StudentCommunityService().approved(uid)) {
+            throw SecurityException("Vérifiez votre statut étudiant.")
+        }
         val owner=userRepo.getUser(photo.userId) ?: throw NoSuchElementException("Photo not found")
         if(!canViewProfile(uid,owner.uid,owner.isActive,BlockRepository().isBlocked(uid,owner.uid)))
             throw NoSuchElementException("Photo unavailable")

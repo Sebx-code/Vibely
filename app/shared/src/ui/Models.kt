@@ -1,7 +1,7 @@
 package org.example.tinder.ui
 
 enum class Destination(val fr: String) {
-    Discovery("Découverte"), Explore("Explorer"), Messages("Messages"), Profile("Profil")
+    Feed("Fil"), Discovery("Découverte"), Explore("Explorer"), Messages("Messages"), Profile("Profil")
 }
 enum class SwipeAction { PASS, LIKE, SUPER_LIKE }
 

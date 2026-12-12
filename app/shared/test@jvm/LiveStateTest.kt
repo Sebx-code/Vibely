@@ -28,7 +28,7 @@ class LiveStateTest {
             assertFalse(state.authenticated)
             assertTrue(state.drafts.isEmpty())
             assertNull(state.error)
-            assertEquals(org.example.tinder.ui.Destination.Discovery, state.destination)
+            assertEquals(org.example.tinder.ui.Destination.Feed, state.destination)
         } finally { api.close() }
     }
     @Test fun discoveryFailureDoesNotPreventConversationLoad()=runBlocking {
@@ -38,6 +38,8 @@ class LiveStateTest {
             paths+=request.url.encodedPath
             when(request.url.encodedPath) {
                 "/v1/accounts:signInWithPassword" -> respond(auth,headers=headers)
+                "/api/student-verification" -> respond("""{"status":"APPROVED"}""", headers=headers)
+                "/api/feed" -> respond("[]",headers=headers)
                 "/api/users/me" -> respond(Json.encodeToString(profile),headers=headers)
                 "/api/discovery" -> respond("{}",HttpStatusCode.ServiceUnavailable,headers)
                 "/api/conversations" -> respond("[]",headers=headers)
