@@ -12,19 +12,21 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 class StudentVerificationE2ETest {
     @Test fun mobileClientSubmitsThenReadsFeedAfterConsoleApproval() = runBlocking {
         assumeTrue(System.getenv("STUDENT_REVIEW_E2E") == "1", "Requires local verification emulators and console")
-        val api = TinderApi(ConnectionConfig("http://127.0.0.1:18892", "demo-key", "http://127.0.0.1:19399"))
+        val localSupabase = System.getenv("VIBELY_STACK_E2E")=="1"
+        val api = if (localSupabase) TinderApi(ConnectionConfig("http://127.0.0.1:8082","",null,true))
+            else TinderApi(ConnectionConfig("http://127.0.0.1:18892", "demo-key", "http://127.0.0.1:19399"))
         try {
             val state = LiveState(api, this)
             state.login(System.getenv("REVIEW_TEST_EMAIL"), System.getenv("REVIEW_TEST_PASSWORD"), false)
-            withTimeout(30000) { while (state.busy) delay(50) }
-            assertEquals(StudentStatus.UNVERIFIED, state.verification?.status)
+            withTimeout(60000) { while (state.busy) delay(50) }
+            assertEquals(StudentStatus.UNVERIFIED, state.verification?.status, state.error)
             val photo = PickedPhoto(Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPYqeMJRAwQCgAi1gS5CuzTzwAAAABJRU5ErkJggg=="), "image/png", "attestation-fictive.png")
             for (decision in listOf(StudentStatus.REJECTED, StudentStatus.APPROVED)) {
                 state.verification = api.submitProof(photo)
                 assertEquals(StudentStatus.PENDING, state.verification?.status)
                 withTimeout(90000) {
                     while (state.verification?.status == StudentStatus.PENDING) {
-                        delay(300)
+                        delay(if (localSupabase) 1400L else 300L)
                         state.loadAccount()
                     }
                 }

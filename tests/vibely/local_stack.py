@@ -54,6 +54,7 @@ def sql(statement):
                    env={**os.environ,"PGPASSWORD":database.password})
 
 created = []
+credentials_by_id = {}
 def account():
     email = "vibely-local-"+secrets.token_hex(10)+"@example.test"
     credentials = {"email":email,"password":secrets.token_urlsafe(24)}
@@ -61,8 +62,45 @@ def account():
                      {**credentials,"email_confirm":True},key=admin)
     uid = uuid.UUID(person["id"])
     created.append(uid)
+    credentials_by_id[uid] = credentials
     session = request(base+"/auth/v1/token?grant_type=password","POST",data=credentials,key=public)
     return uid, session["access_token"]
+
+def review_in_console(student, reviewer, admin_token):
+    import time
+    sys.path.insert(0,str(root / "tests/e2e"))
+    import student_review as web
+    web.WEB = "http://127.0.0.1:3000"
+    assert "Tableau de bord" in web.form(web.WEB,"email",credentials_by_id[reviewer]).decode()
+    login = credentials_by_id[student]
+    client = subprocess.Popen(["./kotlin","test","-m","shared","-p","jvm","--include-classes",
+        "org.example.tinder.StudentVerificationE2ETest"], cwd=root,
+        env={**os.environ,"VIBELY_STACK_E2E":"1","STUDENT_REVIEW_E2E":"1",
+             "REVIEW_TEST_EMAIL":login["email"],"REVIEW_TEST_PASSWORD":login["password"]})
+    try:
+        for approve in (False,True):
+            for _ in range(330):
+                if client.poll() is not None:
+                    raise RuntimeError("The Kotlin client exited before review")
+                pending = request(server+"/admin/verifications",token=admin_token)
+                item = next((p for p in pending if p["uid"]==str(student)),None)
+                if item:
+                    break
+                time.sleep(2)
+            else:
+                raise TimeoutError("No proof received")
+            version = item["submissionId"]
+            proof_url = web.WEB+f"/proofs/{student}/{version}"
+            assert web.http(proof_url).startswith(b"\xff\xd8")
+            web.form(web.WEB+"/?view=verifications&request="+version,"submissionId",
+                {"decision":"approve" if approve else "reject","reason":"" if approve else "Année illisible"})
+            web.http(proof_url,expected=404)
+        assert client.wait(timeout=120)==0, "Kotlin mobile verification failed"
+        print("Kotlin client, Supabase Auth and Storage, Ktor, Next.js SSR and private proofs passed.")
+    finally:
+        if client.poll() is None:
+            client.terminate()
+            client.wait(timeout=30)
 
 assert request(server+"/mobile-config")["publishableKey"] == public
 proof = (root/"app/androidApp/res/mipmap-mdpi/ic_launcher.png").read_bytes()
@@ -73,6 +111,9 @@ try:
     for number,(uid, token) in enumerate(users):
         request(server+"/users","POST",token,{"displayName":"Local "+str(number),"birthDate":"2000-01-02"})
         request(server+"/feed",token=token,expected=[403])
+        if number == 0 and "--mobile" in sys.argv:
+            review_in_console(uid,reviewer,admin_token)
+            continue
         request(server+"/student-verification","POST",token,proof,photo=True)
         items = request(server+"/admin/verifications",token=admin_token)
         version = next(item["submissionId"] for item in items if item["uid"]==str(uid))
@@ -89,6 +130,9 @@ try:
     chat = request(server+"/conversations",token=ta)[0]["id"]
     request(server+f"/conversations/{chat}/messages","POST",ta,{"content":"Bonjour","clientMessageId":"test"})
     assert request(server+f"/conversations/{chat}/messages",token=tb)[0]["content"]=="Bonjour"
+    if "--realtime" in sys.argv:
+        subprocess.run(["node", str(root/"tests/vibely/realtime.mjs")],check=True,text=True,timeout=60,
+            input=json.dumps(dict(key=public,sender=ta,recipient=tb,outsider=admin_token,thread=chat)))
     request(server+"/blocks","POST",tb,{"blockedId":str(a)})
     request(server+f"/conversations/{chat}/messages",token=ta,expected=[403])
     print("Local Supabase Auth, Storage, Ktor, review, photo, chat and blocking passed.")

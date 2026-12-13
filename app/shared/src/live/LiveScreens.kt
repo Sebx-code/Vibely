@@ -108,260 +108,6 @@ internal fun LivePhoto(url: String?, name: String, modifier: Modifier = Modifier
     }
 }
 
-@Composable
-fun LiveDiscovery(state: LiveState, reducedMotion: Boolean = false) {
-    var details by remember { mutableStateOf<DiscoveryProfile?>(null) }
-    var safety by remember { mutableStateOf<UserResponse?>(null) }
-    val candidate = state.profiles.firstOrNull()
-    val nextCandidate = state.profiles.getOrNull(1)
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(candidate == null, state.me?.isActive, state.category, state.recommendationQuery) {
-        if (candidate == null && state.me?.isActive == true && state.category == null && state.recommendationQuery == null) {
-            while (true) {
-                kotlinx.coroutines.delay(30_000)
-                state.refreshEmptyDiscovery()
-            }
-        }
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val height = (maxHeight - 132.dp).coerceIn(260.dp, 560.dp)
-        Column(
-            Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            state.category?.let { category ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            "Filtre : $category",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        TextButton(
-                            { state.action { state.category = null; state.loadDiscovery() } },
-                            enabled = !state.busy,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) { Text("Tout voir") }
-                    }
-                }
-            }
-
-            state.recommendationQuery?.let {query ->
-                TextButton({state.action {state.recommendationQuery=null;state.loadDiscovery()}},enabled=!state.busy) {Text("Recherche : $query · Effacer")}
-            }
-            if (state.me?.isActive == false) {
-                EmptyState(
-                    "Votre profil est en pause",
-                    "Pour découvrir des personnes, activez « Visible dans la découverte » dans votre profil.",
-                    "Mon profil"
-                ) { state.destination = Destination.Profile }
-            } else if (candidate == null && state.busy) {
-                // Loading skeleton card
-                Box(
-                    Modifier.fillMaxWidth().height(height)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(color = TinderColors.Primary)
-                        Text("Recherche de profils…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            } else if (candidate == null) {
-                when {
-                    state.discoveryUnavailable -> EmptyState("Découverte indisponible", "Réessayez dans quelques instants.")
-                    state.nextCursor != null -> EmptyState("Poursuivre la recherche", "Il reste des profils à vérifier.")
-                    else -> EmptyState(
-                        "Aucun nouveau profil pour le moment",
-                        "Vous avez vu tous les profils disponibles pour cette sélection. Revenez découvrir les nouveaux inscrits."
-                    )
-                }
-                ActionButton(
-                    if (state.discoveryUnavailable) "Réessayer" else if (state.nextCursor != null) "Continuer la recherche" else "Actualiser",
-                    Modifier.fillMaxWidth(),
-                    enabled = !state.busy,
-                    loading = state.busy
-                ) { state.action { state.loadDiscovery(state.nextCursor != null) } }
-                if (state.conversations.isNotEmpty()) TextButton({ state.destination = Destination.Messages }) { Text("Voir mes matchs") }
-            } else {
-                val user = candidate.user
-                val photoIndex = (state.photos[user.uid] ?: 0).coerceIn(0,(user.photos.size-1).coerceAtLeast(0))
-                val pictures = user.photos.sortedWith(compareByDescending<PhotoResponse> {it.isPrimary}.thenBy {it.displayOrder})
-                val drag = remember(user.uid) { Animatable(0f) }
-                var width by remember { mutableStateOf(400f) }
-                val triggerSwipe: (String) -> Unit = { direction ->
-                    if (!state.busy) {
-                        scope.launch {
-                            val targetX = when (direction) {
-                                "DISLIKE" -> -width * 1.4f
-                                "LIKE", "SUPER_LIKE" -> width * 1.4f
-                                else -> 0f
-                            }
-                            if (targetX != 0f && !reducedMotion) {
-                                drag.animateTo(targetX, tween(180))
-                            }
-                            state.swipe(candidate, direction)
-                        }
-                    }
-                }
-
-                Box(Modifier.fillMaxWidth().height(height)) {
-                    // Stacked card behind the active card
-                    if (nextCandidate != null) {
-                        val nextUser = nextCandidate.user
-                        val nextPics = nextUser.photos.sortedWith(compareByDescending<PhotoResponse> {it.isPrimary}.thenBy {it.displayOrder})
-                        Box(
-                            Modifier.fillMaxSize()
-                                .padding(horizontal = 10.dp)
-                                .offset(y = 8.dp)
-                                .graphicsLayer {
-                                    val progress = (abs(drag.value) / (width * 0.28f)).coerceIn(0f, 1f)
-                                    val s = 0.96f + 0.04f * progress
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                                .clip(RoundedCornerShape(12.dp))
-                        ) {
-                            LivePhoto(nextPics.firstOrNull()?.storagePath, nextUser.displayName, Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-                        }
-                    } else {
-                        Box(
-                            Modifier.fillMaxSize()
-                                .padding(horizontal = 12.dp)
-                                .offset(y = 8.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        )
-                    }
-
-                    // Active swipeable card
-                    Box(
-                        Modifier.fillMaxSize()
-                            .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
-                            .graphicsLayer {
-                                translationX = drag.value
-                                rotationZ = if (reducedMotion) 0f else (drag.value / width * 12f).coerceIn(-12f, 12f)
-                            }
-                            .pointerInput(user.uid, state.busy) {
-                                if (!state.busy) {
-                                    detectHorizontalDragGestures(
-                                        onHorizontalDrag = { change, delta ->
-                                            change.consume()
-                                            scope.launch { drag.snapTo(drag.value + delta) }
-                                        },
-                                        onDragCancel = {
-                                            scope.launch { drag.animateTo(0f, spring()) }
-                                        },
-                                        onDragEnd = {
-                                            if (abs(drag.value) > width * 0.28f) {
-                                                triggerSwipe(if (drag.value > 0) "LIKE" else "DISLIKE")
-                                            } else {
-                                                scope.launch { drag.animateTo(0f, spring()) }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                    ) {
-                        ProfileCard(
-                            profile = candidate,
-                            photo = photoIndex,
-                            setPhoto = { state.photos[user.uid] = it },
-                            details = { details = candidate },
-                            image = {
-                                LivePhoto(pictures.getOrNull(photoIndex)?.storagePath, user.displayName, Modifier.fillMaxSize())
-                            }
-                        )
-
-                        if (user.isVerified) {
-                            Box(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 14.dp)) {
-                                VerifiedBadge(onPhoto = true)
-                            }
-                        }
-
-                        val dragRatio = (abs(drag.value) / (width * 0.28f)).coerceIn(0f, 1f)
-                        if (dragRatio > 0.08f) {
-                            val isLike = drag.value > 0
-                            val stampColor = if (isLike) TinderColors.Like else TinderColors.Pass
-                            Text(
-                                if (isLike) "LIKE" else "PASS",
-                                modifier = Modifier
-                                    .align(if (isLike) Alignment.TopStart else Alignment.TopEnd)
-                                    .padding(top = 48.dp, start = 24.dp, end = 24.dp)
-                                    .rotate(if (isLike) -14f else 14f)
-                                    .alpha(dragRatio)
-                                    .border(3.dp, stampColor, RoundedCornerShape(8.dp))
-                                    .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                color = stampColor,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
-
-                SwipeActionBar(
-                    enabled = !state.busy,
-                    swipe = { action ->
-                        triggerSwipe(if (action == SwipeAction.PASS) "DISLIKE" else action.name)
-                    }
-                )
-            }
-        }
-    }
-
-    details?.let { item ->
-        val user = item.user
-        val orderedPhotos = user.photos.sortedWith(compareByDescending<PhotoResponse> {it.isPrimary}.thenBy {it.displayOrder})
-        AppDialog("${user.displayName}, ${user.age}", { details = null }) {
-            if (orderedPhotos.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    orderedPhotos.forEach { photo ->
-                        LivePhoto(
-                            photo.storagePath,
-                            user.displayName,
-                            Modifier.width(if (orderedPhotos.size == 1) 360.dp else 240.dp).height(280.dp)
-                        )
-                    }
-                }
-            } else {
-                LivePhoto(null, user.displayName, Modifier.fillMaxWidth().height(220.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (user.isVerified) VerifiedBadge()
-                item.distanceKm?.let { km -> Text("À $km km", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                user.gender?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            Text(user.bio?.takeIf { it.isNotBlank() } ?: "Aucune biographie pour le moment.")
-            if (user.interests.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    user.interests.forEach { Tag(it) }
-                }
-            }
-            OutlinedButton({ details = null; safety = user }, Modifier.fillMaxWidth()) {
-                Text("Signaler ou bloquer")
-            }
-        }
-    }
-    safety?.let { user -> LiveSafety(state, user.uid, user.displayName) { safety = null } }
-}
-
 private fun formatMessageTime(iso: String): String {
     val timePart = iso.substringAfter('T', "")
     return if (timePart.length >= 5) timePart.substring(0, 5) else iso.take(10)
@@ -416,7 +162,7 @@ fun LiveMessages(state: LiveState) {
             if (filtered.isEmpty()) {
                 EmptyState(
                     if (search.isNotBlank()) "Aucun résultat" else "Aucune conversation",
-                    if (search.isNotBlank()) "Essayez un autre prénom." else "Les conversations apparaissent après un match réciproque."
+                    if (search.isNotBlank()) "Essayez un autre prénom." else "Vos conversations apparaîtront ici."
                 )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -588,7 +334,7 @@ fun LiveMessages(state: LiveState) {
 }
 
 @Composable
-private fun LiveSafety(state: LiveState, uid: String, name: String, dismiss: () -> Unit) {
+internal fun LiveSafety(state: LiveState, uid: String, name: String, dismiss: () -> Unit) {
     var action by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("Comportement inapproprié") }
     var details by remember { mutableStateOf("") }
@@ -598,16 +344,16 @@ private fun LiveSafety(state: LiveState, uid: String, name: String, dismiss: () 
             OutlinedButton({ action = "report" }, Modifier.fillMaxWidth()) { Text("Signaler") }
             OutlinedButton({ action = "block" }, Modifier.fillMaxWidth()) { Text("Bloquer") }
             if (state.conversations.any { it.otherUser.uid == uid }) {
-                OutlinedButton({ action = "unmatch" }, Modifier.fillMaxWidth()) { Text("Retirer le match") }
+                OutlinedButton({ action = "unmatch" }, Modifier.fillMaxWidth()) { Text("Retirer la connexion") }
             }
         } else {
             if (action == "report") {
                 OutlinedTextField(reason, { reason = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Motif") })
-                OutlinedTextField(details, { details = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Détails facultatifs") })
+                OutlinedTextField(details, { details = it.take(if(state.api.isVibely) 390 else 1000) }, Modifier.fillMaxWidth(), label = { Text("Détails facultatifs") })
                 Text("Votre signalement sera transmis pour examen.")
             } else {
                 Text(if (action == "block") "Bloquer $name ? Vous ne pourrez plus échanger de messages."
-                     else "Retirer votre match avec $name ? Vous perdrez tous les deux l’accès à la conversation.")
+                     else "Retirer votre connexion avec $name ? Vous perdrez tous les deux l’accès à la conversation.")
             }
             PrimaryButton("Confirmer", Modifier.fillMaxWidth(), enabled = !state.busy && reason.isNotBlank()) {
                 state.safety(uid, action!!, reason, details, dismiss)

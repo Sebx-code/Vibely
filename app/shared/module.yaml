@@ -4,6 +4,8 @@ product:
 
 dependencies:
   - //core
+  - io.github.jan-tennert.supabase:auth-kt:3.9.0
+  - io.github.jan-tennert.supabase:realtime-kt:3.9.0
   - io.ktor:ktor-client-core:3.6.0
   - $kotlin.serialization.json
   - $compose.runtime

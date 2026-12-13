@@ -17,7 +17,7 @@ import kotlin.time.Clock
 expect fun platformApiUrl(): String
 expect fun platformAuthEmulatorUrl(): String?
 
-data class ConnectionConfig(val apiUrl: String, val firebaseApiKey: String, val authEmulatorUrl: String? = platformAuthEmulatorUrl()) {
+data class ConnectionConfig(val apiUrl: String, val firebaseApiKey: String, val authEmulatorUrl: String? = platformAuthEmulatorUrl(), val useVibely: Boolean = false) {
     fun validate() {
         val url = Url(apiUrl)
         require(url.protocol == URLProtocol.HTTPS || (url.protocol == URLProtocol.HTTP && url.host in listOf("localhost", "127.0.0.1", "10.0.2.2", "::1"))) {
@@ -29,7 +29,7 @@ data class ConnectionConfig(val apiUrl: String, val firebaseApiKey: String, val 
             require(emulator.protocol==URLProtocol.HTTP && emulator.host in listOf("127.0.0.1","localhost") && emulator.encodedPath in listOf("", "/") && emulator.user==null && emulator.password==null && emulator.parameters.isEmpty() && emulator.fragment.isEmpty()) {"Auth emulator must be a local HTTP origin"}
             require(url.protocol==URLProtocol.HTTP && url.host in listOf("127.0.0.1","localhost")) {"Auth emulator requires a local backend"}
         }
-        require(firebaseApiKey.isNotBlank()) { "Clé API Web Firebase requise" }
+        require(useVibely || firebaseApiKey.isNotBlank()) { "Clé API Web Firebase requise" }
     }
 }
 class ApiFailure(val status: Int, message: String, val code: String? = null): Exception(message)
@@ -40,6 +40,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     var session: AuthSession? = null
         private set
+    private val imageCache = SessionImageCache()
     private val refreshMutex = Mutex()
     init { config.validate() }
     companion object {
@@ -49,8 +50,13 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
             install(HttpTimeout) { requestTimeoutMillis = 20000; connectTimeoutMillis = 10000 }
         }
     }
-    fun close() { session = null; http.close() }
-    fun signOut() { session = null }
+    val isVibely get() = config.useVibely
+    private val campus = if (isVibely) CampusSession(config.apiUrl, http) else null
+    suspend fun watchMessages(id: String, refresh: suspend () -> Unit) {
+        campus?.watchMessages(id, refresh)
+    }
+    fun close() { imageCache.clear(); session = null; campus?.dispose(false); http.close() }
+    fun signOut() { imageCache.clear(); session = null; campus?.dispose(true) }
     private fun now() = Clock.System.now().epochSeconds
     private fun authUrl(host: String, path: String): String = config.authEmulatorUrl?.let {it.trimEnd('/')+"/"+host+path} ?: "https://"+host+path
     private suspend fun firebase(action: String, body: JsonObject): JsonObject {
@@ -81,18 +87,30 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         return json.parseToJsonElement(text).jsonObject
     }
     suspend fun signIn(email: String, password: String, create: Boolean = false) {
+        imageCache.clear()
+        campus?.let { session = it.login(email.trim(), password, create); return }
         val data = firebase(if(create) "signUp" else "signInWithPassword", buildJsonObject {
             put("email",email.trim());put("password",password);put("returnSecureToken",true)
         })
         session = AuthSession(data.getValue("localId").jsonPrimitive.content, data.getValue("idToken").jsonPrimitive.content,
             data.getValue("refreshToken").jsonPrimitive.content, now() + data.getValue("expiresIn").jsonPrimitive.content.toLong())
     }
+    suspend fun confirmCode(email: String, code: String, password: String?) {
+        requireNotNull(campus).verify(email.trim(),code,password)
+    }
     suspend fun resetPassword(email: String) {
+        campus?.let { it.recover(email.trim()); return }
         firebase("sendOobCode", buildJsonObject {put("requestType","PASSWORD_RESET");put("email",email.trim())})
     }
     private suspend fun token(rejected: String? = null): String = refreshMutex.withLock {
         val current = session ?: throw ApiFailure(401,"Reconnectez-vous pour continuer.")
         if (current.expiresAt > now()+60 && (rejected == null || current.idToken != rejected)) return@withLock current.idToken
+        campus?.let {
+            val updated = it.refresh()
+            if (session !== current) throw ApiFailure(401, "Session expirée.")
+            session = updated
+            return@withLock updated.idToken
+        }
         val response = http.submitForm(authUrl("securetoken.googleapis.com","/v1/token")+"?key=${config.firebaseApiKey.encodeURLParameter()}", parameters {
             append("grant_type","refresh_token");append("refresh_token",current.refreshToken)
         })
@@ -145,7 +163,36 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     suspend fun recommend(question: String, cursor: String? = null): RecommendationResponse = json.decodeFromString(request(HttpMethod.Post,"/api/recommendations",json.encodeToJsonElement(RecommendationRequest(question,cursor))))
     suspend fun help(question: String): HelpResponse = json.decodeFromString(request(HttpMethod.Post,"/api/help",json.encodeToJsonElement(HelpRequest(question))))
     suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, "/api/student-verification"))
-    suspend fun feed(): List<CommunityPost> = json.decodeFromString(request(HttpMethod.Get, "/api/feed"))
+    suspend fun feed(before: String? = null): List<CommunityPost> =
+        json.decodeFromString(request(HttpMethod.Get, "/api/feed" + (before?.let { "?before=" + id(it) } ?: "")))
+    suspend fun circles(): List<CircleDto> = json.decodeFromString(request(HttpMethod.Get, "/api/circles"))
+    suspend fun createCircle(name: String, description: String): CircleDto =
+        json.decodeFromString(request(HttpMethod.Post, "/api/circles", json.encodeToJsonElement(NewCircle(name,description))))
+    suspend fun circleFeed(id: String): List<CommunityPost> =
+        json.decodeFromString(request(HttpMethod.Get, "/api/circles/${id(id)}/feed"))
+    suspend fun publishInCircle(id: String,text: String): CommunityPost =
+        json.decodeFromString(request(HttpMethod.Post, "/api/circles/${id(id)}/feed", json.encodeToJsonElement(NewPost(text))))
+    suspend fun invite(circleId: String, uid: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/invite/${id(uid)}") }
+    suspend fun acceptCircle(circleId: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/accept") }
+    suspend fun requestFriend(uid: String) { request(HttpMethod.Post,"/api/friends/${id(uid)}") }
+    suspend fun friendRequests(): List<UserResponse> = json.decodeFromString(request(HttpMethod.Get, "/api/friends/requests"))
+    suspend fun acceptFriend(uid: String) { request(HttpMethod.Post,"/api/friends/${id(uid)}/accept") }
+    suspend fun react(postId: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/reaction") }
+    suspend fun comments(postId: String): List<CommunityPost> =
+        json.decodeFromString(request(HttpMethod.Get,"/api/feed/${id(postId)}/comments"))
+    suspend fun comment(postId: String,text: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewPost(text))) }
+    suspend fun reportPost(postId: String,reason: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/report",json.encodeToJsonElement(NewPost(reason))) }
+    suspend fun publishPhoto(text: String,photo: PickedPhoto): CommunityPost {
+        require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)
+        val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/photo") {
+            bearerAuth(token())
+            header("X-Post-Caption", text.encodeURLParameter())
+            contentType(ContentType.parse(photo.mimeType))
+            setBody(photo.bytes)
+        }
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value,"Photo non publiée. Vérifiez le format et la connexion.")
+        return json.decodeFromString(response.bodyAsText())
+    }
     suspend fun publish(text: String): CommunityPost =
         json.decodeFromString(request(HttpMethod.Post, "/api/feed", json.encodeToJsonElement(NewPost(text))))
 
@@ -175,7 +222,6 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         val query = parameters {cursor?.let {append("cursor",it)};interest?.let {append("interest",it)}}.formUrlEncode()
         return json.decodeFromString(request(HttpMethod.Get,"/api/discovery" + if(query.isEmpty()) "" else "?$query"))
     }
-    suspend fun swipe(uid: String, direction: String): SwipeResponse = json.decodeFromString(request(HttpMethod.Post,"/api/swipes",json.encodeToJsonElement(SwipeRequest(uid,direction))))
     suspend fun conversations(): List<ConversationResponse> = json.decodeFromString(request(HttpMethod.Get,"/api/conversations"))
     suspend fun messages(conversationId: String): List<MessageResponse> = json.decodeFromString(request(HttpMethod.Get,"/api/conversations/${id(conversationId)}/messages"))
     suspend fun send(conversationId: String, value: SendMessageRequest): MessageResponse = json.decodeFromString(request(HttpMethod.Post,"/api/conversations/${id(conversationId)}/messages",json.encodeToJsonElement(value)))
@@ -213,6 +259,8 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     }
     suspend fun fetchPhotoBytes(path: String): ByteArray {
         require(path.startsWith("/api/photos/")) { "Chemin photo invalide" }
+        val user = session?.uid ?: throw ApiFailure(401,"Session expirée.")
+        imageCache.get(user,path)?.let { return it }
         suspend fun execute(bearer: String) = http.prepareGet(config.apiUrl.trimEnd('/') + path) {
             bearerAuth(bearer)
         }.execute { response ->
@@ -224,8 +272,10 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
             bytes
         }
         val bearer = token()
-        return execute(bearer) ?: execute(token(rejected = bearer))
+        val bytes = execute(bearer) ?: execute(token(rejected = bearer))
             ?: throw ApiFailure(401, "Session expirée.")
+        if (session?.uid == user) imageCache.put(user,path,bytes)
+        return bytes
     }
     suspend fun deleteAccount() {request(HttpMethod.Delete,"/api/users/me")}
     suspend fun markRead(conversationId: String,messageId: String) {request(HttpMethod.Put,"/api/conversations/${id(conversationId)}/messages/${id(messageId)}/read")}

@@ -10,12 +10,14 @@ import org.example.tinder.ui.*
 import kotlin.random.Random
 
 class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
+    var saveData by mutableStateOf(false)
     var verification by mutableStateOf<VerificationState?>(null)
     var feed by mutableStateOf<List<CommunityPost>>(emptyList())
     var accountDeletionPending by mutableStateOf(false)
     var profileDraft: ProfileDraft? = null
     var recommendationQuery by mutableStateOf<String?>(null)
     val readReceipts=mutableSetOf<String>()
+    var waitingForConfirmation by mutableStateOf(false)
     var authenticated by mutableStateOf(false)
     var needsProfile by mutableStateOf(false)
     var me by mutableStateOf<UserProfileResponse?>(null)
@@ -31,7 +33,6 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     var category by mutableStateOf<String?>(null)
     var conversations by mutableStateOf<List<ConversationResponse>>(emptyList())
     var selected by mutableStateOf<ConversationResponse?>(null)
-    var matched by mutableStateOf<DiscoveryProfile?>(null)
     val drafts = mutableStateMapOf<String,String>()
     val messages = mutableStateMapOf<String,List<MessageResponse>>()
     val failed = mutableStateMapOf<String,SendMessageRequest>()
@@ -53,14 +54,29 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
     }
     fun login(email: String,password: String,create: Boolean) = action {
-        api.signIn(email,password,create)
+        try { api.signIn(email,password,create) }
+        catch (e: ApiFailure) {
+            if (e.code!="confirmation") throw e
+            waitingForConfirmation=true
+            return@action
+        }
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
         verification=null;feed=emptyList();destination=Destination.Feed
-        me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null;matched=null
+        me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null
         drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
         authenticated=true
         loadAccount()
     }
+    suspend fun reactTo(post: CommunityPost) {
+        api.react(post.id)
+        feed = feed.map { current ->
+            if (current.id != post.id) current else current.copy(
+                reacted = !current.reacted,
+                reactions = (current.reactions + if (current.reacted) -1 else 1).coerceAtLeast(0)
+            )
+        }
+    }
+
     suspend fun loadAccount() {
         try {me=api.me();needsProfile=false} catch(e: ApiFailure) {
             if(e.status==404) {needsProfile=true;return} else throw e
@@ -117,15 +133,6 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         nextCursor = page.nextCursor
         discoveryUnavailable = false
     }
-    fun swipe(profile: DiscoveryProfile,direction: String) = action {
-        val response=api.swipe(profile.user.uid,direction)
-        profiles=profiles.filterNot {it.user.uid==profile.user.uid}
-        if(response.matched && response.matchId!=null) {
-            matched=profile
-            conversations=api.conversations()
-        }
-        if(profiles.isEmpty() && nextCursor!=null) loadDiscovery(true)
-    }
     fun open(conversation: ConversationResponse) = action {
         selected=conversation;destination=Destination.Messages
         messages[conversation.id]=api.messages(conversation.id)
@@ -176,7 +183,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         notice = null
         api.signOut();accountDeletionPending=false;authenticated=false;needsProfile=false;me=null;profileDraft=null
         drafts.clear();messages.clear();failed.clear();photos.clear();readReceipts.clear()
-        profiles=emptyList();conversations=emptyList();selected=null;matched=null;recommendationQuery=null
+        profiles=emptyList();conversations=emptyList();selected=null;recommendationQuery=null
     }
     suspend fun markVisibleRead(conversationId: String, visibleIds: Set<String>) {
         val incoming=messages[conversationId].orEmpty().filter {it.id in visibleIds && it.senderId!=api.session?.uid && it.readAt==null && it.id !in readReceipts}
@@ -189,7 +196,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     fun safety(uid: String,action: String,reason: String,details: String,done: ()->Unit) = this.action {
         when(action) {
             "block" -> api.block(uid)
-            "unmatch" -> api.unmatch(conversations.firstOrNull {it.otherUser.uid==uid}?.matchId ?: throw IllegalArgumentException("Match introuvable"))
+            "unmatch" -> api.unmatch(conversations.firstOrNull {it.otherUser.uid==uid}?.matchId ?: throw IllegalArgumentException("Connexion introuvable"))
             "report" -> api.report(uid,reason,details)
         }
         if(action!="report") {
@@ -201,7 +208,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         notice = when (action) {
             "report" -> "Signalement transmis."
             "block" -> "Profil bloqué."
-            else -> "Match retiré."
+            else -> "Connexion retirée."
         }
         done()
     }

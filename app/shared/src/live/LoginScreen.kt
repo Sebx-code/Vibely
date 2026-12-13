@@ -27,6 +27,34 @@ internal fun LoginScreen(state: LiveState) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var recovery by remember { mutableStateOf(false) }
+    val confirming = state.waitingForConfirmation
+    if (recovery || confirming) {
+        var code by remember { mutableStateOf("") }
+        var replacement by remember { mutableStateOf("") }
+        fun cancelCode() { state.waitingForConfirmation=false; recovery=false; state.error=null; state.notice=null }
+        AlertDialog(onDismissRequest = { if (!state.busy) cancelCode() },
+            title = { Text(if (recovery) "Nouveau mot de passe" else "Confirmez votre adresse") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("Saisissez le code à six chiffres envoyé à $email.")
+                    OutlinedTextField(code, { code=it.filter(Char::isDigit).take(6) }, label={Text("Code reçu")},
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
+                    if (recovery) OutlinedTextField(replacement, { replacement=it }, label={Text("Nouveau mot de passe")},
+                        visualTransformation=PasswordVisualTransformation(),singleLine=true)
+                    state.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+                }
+            },
+            dismissButton = { TextButton({ cancelCode() },enabled = !state.busy) { Text("Annuler") } },
+            confirmButton = { TextButton(enabled=!state.busy && code.length==6 && (!recovery || replacement.length>=6),
+                onClick={ state.action {
+                    state.api.confirmCode(email,code,replacement.takeIf { recovery })
+                    cancelCode()
+                    signup=false
+                    password=""
+                    state.notice="Vous pouvez maintenant vous connecter."
+                } }) { Text("Confirmer") } })
+    }
     val focus = LocalFocusManager.current
     val canSubmit = !state.busy && email.contains('@') && password.length >= 6
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -52,10 +80,9 @@ internal fun LoginScreen(state: LiveState) {
                     AuthPhoto(signup, Modifier.fillMaxWidth().weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (signup) "Prenez le temps de faire connaissance." else "Un café. Une conversation.",
+                            "Your campus. Your people. Your vibe.",
                             style = MaterialTheme.typography.headlineMedium
                         )
-                        PhotoCredit(signup)
                     }
                 }
             }
@@ -81,7 +108,7 @@ internal fun LoginScreen(state: LiveState) {
                     )
                     Text(
                         if (signup) "Votre profil se construit à l’étape suivante."
-                        else "Retrouvez vos rencontres et vos messages.",
+                        else "Retrouvez votre campus, vos cercles et vos messages.",
                         Modifier.padding(top = 8.dp, bottom = 24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
@@ -115,6 +142,7 @@ internal fun LoginScreen(state: LiveState) {
                             {
                                 state.action {
                                     state.api.resetPassword(email)
+                                    recovery = state.api.isVibely
                                     state.notice = "Si un compte est associé à cette adresse, vous recevrez un e-mail de récupération."
                                 }
                             },
@@ -148,7 +176,6 @@ internal fun LoginScreen(state: LiveState) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (!wide) PhotoCredit(signup)
                 }
             }
         }
@@ -157,30 +184,11 @@ internal fun LoginScreen(state: LiveState) {
 
 @Composable
 private fun AuthPhoto(signup: Boolean, modifier: Modifier, compact: Boolean = false) {
-    Image(
-        painterResource(if (signup) Res.drawable.auth_walk else Res.drawable.auth_cafe),
-        contentDescription = null,
-        modifier = modifier.clip(RoundedCornerShape(12.dp)),
-        contentScale = ContentScale.Crop,
-        alignment = if (compact) BiasAlignment(0f, -0.35f) else Alignment.Center
-    )
-}
-
-@Composable
-private fun PhotoCredit(signup: Boolean) {
-    val uriHandler = LocalUriHandler.current
-    TextButton(
-        onClick = {
-            uriHandler.openUri(if (signup)
-                "https://unsplash.com/photos/7AlbDnW3TKI"
-            else "https://unsplash.com/photos/zTjVhEKkhRc")
-        },
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-    ) {
-        Text(
-            "Photo : ${if (signup) "Brooke Balentine" else "Good Faces"} / Unsplash",
-            style = MaterialTheme.typography.bodySmall
-        )
+    Surface(modifier = modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
+            Text("VIBELY / CAMPUS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            Text(if (signup) "Trouvez votre place." else "Votre communauté vous attend.", style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+        }
     }
 }

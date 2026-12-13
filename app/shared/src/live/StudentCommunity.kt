@@ -32,10 +32,11 @@ internal fun VerificationScreen(state: LiveState) {
         Feedback(state)
         when (status) {
             StudentStatus.PENDING -> Text("Votre justificatif est en cours d’examen. Le fil s’ouvrira dès que votre demande sera acceptée.")
-            StudentStatus.UNVERIFIED, StudentStatus.REJECTED -> {
+            StudentStatus.UNVERIFIED, StudentStatus.REJECTED, StudentStatus.EXPIRED -> {
+                if (status == StudentStatus.EXPIRED) Text("Votre vérification a expiré. Envoyez un justificatif récent.")
                 if (status == StudentStatus.REJECTED) Text("Nouvelle photo demandée. " + state.verification?.reason.orEmpty())
                 Text("Choisissez une photo lisible de votre carte ou attestation pour l’année en cours. Vous pouvez masquer le matricule et le QR code.")
-                Text("Seule l’équipe de vérification peut consulter le justificatif. L’image est supprimée après la décision.")
+                Text("Votre justificatif est réservé à la vérification de votre statut étudiant.")
                 OutlinedButton(onClick = picker, enabled = !state.busy) { Text(if (selected == null) "Choisir une photo" else "Changer de photo") }
                 selected?.let { photo ->
                     Text(photo.fileName)
@@ -44,6 +45,7 @@ internal fun VerificationScreen(state: LiveState) {
                     }
                 }
             }
+            StudentStatus.SUSPENDED -> Text("Votre accès est suspendu. Contactez l’assistance pour en savoir plus.")
             else -> Text("Chargement de votre statut…")
         }
         TextButton(onClick = { state.action { state.loadAccount() } }, enabled = !state.busy) { Text("Actualiser mon statut") }
@@ -59,32 +61,5 @@ internal fun VerificationScreen(state: LiveState) {
                 confirmDeletion = false
                 state.action { state.api.deleteAccount(); state.signOut() }
             }) { Text("Supprimer") } })
-    }
-}
-
-@Composable
-internal fun CommunityFeed(state: LiveState) {
-    var draft by remember { mutableStateOf("") }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Communauté", style = MaterialTheme.typography.headlineMedium)
-                OutlinedTextField(draft, { if (it.length <= 500) draft = it }, modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.busy, label = { Text("Quoi de neuf ?") }, maxLines = 5)
-                Button(enabled = draft.isNotBlank() && !state.busy, onClick = {
-                    state.action {
-                        val post = state.api.publish(draft.trim())
-                        draft = ""
-                        state.feed = listOf(post) + state.feed
-                    }
-                }) { Text("Publier") }
-            }
-        }
-        if (state.feed.isEmpty()) item { Text("Aucune publication pour le moment. Lancez la conversation !") }
-        items(state.feed, key = { it.id }) { post ->
-            HorizontalDivider()
-            Text(post.author, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
-            Text(post.text)
-        }
     }
 }

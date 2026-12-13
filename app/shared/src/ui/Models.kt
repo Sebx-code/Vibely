@@ -1,9 +1,8 @@
 package org.example.tinder.ui
 
 enum class Destination(val fr: String) {
-    Feed("Fil"), Discovery("Découverte"), Explore("Explorer"), Messages("Messages"), Profile("Profil")
+    Feed("Accueil"), Discovery("Découverte"), Explore("Explorer"), Create("Créer"), Circles("Cercles"), Messages("Messages"), Profile("Profil")
 }
-enum class SwipeAction { PASS, LIKE, SUPER_LIKE }
 
 /** Gregorian date validation and 18th-birthday comparison, without platform date APIs. */
 fun isAdultBirthDate(value: String, todayEpochDays: Long): Boolean {

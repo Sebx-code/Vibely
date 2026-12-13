@@ -73,7 +73,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
     val todayEpochDays = Clock.System.now().epochSeconds / 86400
     val birthValid = !create || isAdultBirthDate(birth, todayEpochDays)
     val pendingCitySearch = cityQuery.isNotBlank() && cityQuery != city?.label
-    val valid = name.isNotBlank() && gender.isNotBlank() && birthValid && !pendingCitySearch
+    val valid = name.trim().length in 2..60 && (state.api.isVibely || gender.isNotBlank()) && birthValid && !pendingCitySearch
 
     val pickPhoto = rememberPhotoPicker(
         onPicked = { picked ->
@@ -175,10 +175,11 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     }
                 }
 
-                ProfileSelect("Je m’identifie comme", gender, genderOptions, !state.busy) {
+                if (!state.api.isVibely) ProfileSelect("Je m’identifie comme", gender, genderOptions, !state.busy) {
                     gender = it; saved = false
                 }
 
+                if (!state.api.isVibely) {
                 Text("Profils à voir en priorité", style = MaterialTheme.typography.labelLarge)
                 Text(
                     if (interestedGenders.isEmpty()) "Tout le monde" else interestedGenders.joinToString(", "),
@@ -205,9 +206,10 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                         )
                     }
                 }
+                }
             }
 
-            SectionCard("Ma ville (facultatif)") {
+            if (!state.api.isVibely) SectionCard("Ma ville (facultatif)") {
                 Text(
                     when {
                         clearLoc -> "Votre localisation sera supprimée à l’enregistrement."
@@ -421,7 +423,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             ) { Text("Importer une photo") }
-                            TextButton(
+                            if (!state.api.isVibely) TextButton(
                                 onClick = { showUrlInput = !showUrlInput },
                                 enabled = !state.busy
                             ) { Text(if (showUrlInput) "Masquer lien" else "Ajouter par lien") }
@@ -507,7 +509,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     ) {
                         OutlinedTextField(
                             customInterest,
-                            { customInterest = it.take(80) },
+                            { customInterest = it.take(48) },
                             Modifier.weight(1f),
                             enabled = !state.busy && selectedInterests.size < 20,
                             label = { Text("Ajouter un intérêt") },
@@ -530,7 +532,18 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                 }
 
                 // ---- Section 4 : Préférences de découverte ----
-                SectionCard("Préférences de découverte") {
+                SectionCard(if (state.api.isVibely) "Confidentialité et données" else "Préférences de découverte") {
+                    if (state.api.isVibely) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Économie de données", style = MaterialTheme.typography.labelLarge)
+                                Text("Charger les photos du fil sur demande et masquer les images dans Explorer pour cette session.",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(state.saveData, { state.saveData = it })
+                        }
+                    }
+                    if (!state.api.isVibely) {
                     Text("Tranche d’âge : ${ageRange.start.toInt()}–${ageRange.endInclusive.toInt()} ans", style = MaterialTheme.typography.labelLarge)
                     RangeSlider(
                         ageRange,
@@ -547,6 +560,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                         steps = 198,
                         enabled = !state.busy
                     )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Visible dans la découverte", style = MaterialTheme.typography.labelLarge)
@@ -573,7 +587,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                         try {
                             state.api.createProfile(
                                 CreateUserRequest(
-                                    name.trim(), birth, gender, bio, lat, lon, genders,
+                                    name.trim(), birth, gender.ifBlank { null }, bio, lat, lon, genders,
                                     ageRange.start.toInt(), ageRange.endInclusive.toInt(), distance.toInt()
                                 )
                             )
@@ -587,7 +601,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     state.api.updateProfile(
                         UpdateUserRequest(
                             displayName = name.trim(),
-                            gender = gender,
+                            gender = gender.ifBlank { null },
                             bio = bio,
                             latitude = lat,
                             longitude = lon,

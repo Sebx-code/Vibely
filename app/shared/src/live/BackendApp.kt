@@ -26,11 +26,12 @@ import org.example.tinder.ui.*
 @Composable
 fun BackendApp(
     dark: Boolean = false,
+    themeLabel: String = "Système",
     onToggleDark: () -> Unit = {},
     reducedMotion: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
-    val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey)) }
+    val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey, useVibely = platformAuthEmulatorUrl() == null)) }
     val state = remember { LiveState(api, scope) }
     DisposableEffect(api) { onDispose { api.close() } }
     CompositionLocalProvider(LocalTinderApi provides api) {
@@ -73,7 +74,7 @@ fun BackendApp(
                         TextButton(state::signOut, enabled = !state.busy) { Text("Déconnexion") }
                     }
                 }
-                else -> LiveShell(state, dark, onToggleDark, reducedMotion, state::signOut)
+                else -> LiveShell(state, dark, themeLabel, onToggleDark, reducedMotion, state::signOut)
             }
         }
     }
@@ -116,6 +117,7 @@ internal fun Feedback(state: LiveState) {
 private fun LiveShell(
     state: LiveState,
     dark: Boolean,
+    themeLabel: String,
     onToggleDark: () -> Unit,
     reducedMotion: Boolean,
     signOut: () -> Unit
@@ -128,8 +130,17 @@ private fun LiveShell(
         if (state.destination == Destination.Messages) {
             while (true) {
                 state.poll()
-                delay(5000)
+                delay(if (state.api.isVibely) 30000 else 5000)
             }
+        }
+    }
+
+    LaunchedEffect(state.destination, state.selected?.id) {
+        val id = state.selected?.id
+        if (state.api.isVibely && state.destination == Destination.Messages && id != null) {
+            try { state.api.watchMessages(id) { state.poll() } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { /* Le polling continue en secours. */ }
         }
     }
 
@@ -145,6 +156,7 @@ private fun LiveShell(
                 LiveSidebar(
                     state = state,
                     dark = dark,
+                    themeLabel = themeLabel,
                     onToggleDark = onToggleDark,
                     onHelp = { help = true },
                     onSignOut = signOut
@@ -156,7 +168,7 @@ private fun LiveShell(
                 bottomBar = {
                     if (!wide && !chatting && !keyboardOpen) {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                            Destination.entries.forEach { dest ->
+                            listOf(Destination.Feed, Destination.Explore, Destination.Create, Destination.Circles, Destination.Messages).forEach { dest ->
                                 val selected = state.destination == dest
                                 NavigationBarItem(
                                     selected = selected,
@@ -188,7 +200,7 @@ private fun LiveShell(
                                 Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 58.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!wide && state.destination == Destination.Discovery) {
+                                if (!wide && state.destination == Destination.Feed) {
                                     Box(Modifier.weight(1f)) { Brand() }
                                 } else {
                                     Text(
@@ -199,6 +211,7 @@ private fun LiveShell(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                TextButton({ state.destination = Destination.Profile }) { Text("Profil") }
                                 TextButton({ help = true }) { Text("Aide") }
                                 IconAction("rewind", "Actualiser", { state.action { state.loadAccount() } })
                                 if (!wide) {
@@ -206,7 +219,7 @@ private fun LiveShell(
                                         IconAction("more", "Options", { menu = true })
                                         DropdownMenu(menu, { menu = false }) {
                                             DropdownMenuItem(
-                                                text = { Text(if (dark) "Thème clair" else "Thème sombre") },
+                                                text = { Text("Thème : $themeLabel (changer)") },
                                                 onClick = { onToggleDark(); menu = false }
                                             )
                                             DropdownMenuItem(
@@ -227,14 +240,9 @@ private fun LiveShell(
                     Box(Modifier.weight(1f)) {
                         when (state.destination) {
                             Destination.Feed -> CommunityFeed(state)
-                            Destination.Discovery -> LiveDiscovery(state, reducedMotion)
-                            Destination.Explore -> ExploreScreen { interest ->
-                                state.action {
-                                    state.recommendationQuery=null;state.category = interest
-                                    state.loadDiscovery()
-                                    state.destination = Destination.Discovery
-                                }
-                            }
+                            Destination.Discovery, Destination.Explore -> VibelyExplore(state)
+                            Destination.Create -> CreatePost(state)
+                            Destination.Circles -> CirclesScreen(state)
                             Destination.Messages -> LiveMessages(state)
                             Destination.Profile -> AccountEditor(state, false)
                         }
@@ -244,34 +252,14 @@ private fun LiveShell(
         }
     }
 
-    state.matched?.let { profile ->
-        LiveMatchOverlay(
-            myPrimaryPhoto = state.me?.photos?.firstOrNull { it.isPrimary }?.storagePath
-                ?: state.me?.photos?.firstOrNull()?.storagePath,
-            myName = state.me?.displayName ?: "Moi",
-            matched = profile,
-            busy = state.busy,
-            onMessage = {
-                state.action {
-                    state.conversations = state.api.conversations()
-                    val conversation = state.conversations.firstOrNull { it.otherUser.uid == profile.user.uid }
-                    state.matched = null
-                    state.destination = Destination.Messages
-                    if (conversation != null) {
-                        state.selected = conversation
-                        state.messages[conversation.id] = state.api.messages(conversation.id)
-                    }
-                }
-            },
-            onDismiss = { state.matched = null }
-        )
-    }
+
 }
 
 @Composable
 private fun LiveSidebar(
     state: LiveState,
     dark: Boolean,
+    themeLabel: String,
     onToggleDark: () -> Unit,
     onHelp: () -> Unit,
     onSignOut: () -> Unit
@@ -318,7 +306,7 @@ private fun LiveSidebar(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Destination.entries.forEach { dest ->
+            listOf(Destination.Feed, Destination.Explore, Destination.Create, Destination.Circles, Destination.Messages).forEach { dest ->
                 val selected = state.destination == dest
                 Surface(
                     onClick = { state.destination = dest },
@@ -392,7 +380,7 @@ private fun LiveSidebar(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onHelp) { Text("Assistant") }
-            TextButton(onToggleDark) { Text(if (dark) "Clair" else "Sombre") }
+            TextButton(onToggleDark) { Text("Thème : $themeLabel") }
         }
         OutlinedButton(
             onSignOut,
@@ -400,66 +388,5 @@ private fun LiveSidebar(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp)
         ) { Text("Déconnexion") }
-    }
-}
-
-@Composable
-private fun LiveMatchOverlay(
-    myPrimaryPhoto: String?,
-    myName: String,
-    matched: DiscoveryProfile,
-    busy: Boolean,
-    onMessage: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val otherPhoto = matched.user.photos.firstOrNull { it.isPrimary }?.storagePath
-        ?: matched.user.photos.firstOrNull()?.storagePath
-
-    AppDialog("C’est un match !", onDismiss) {
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LivePhoto(
-                    myPrimaryPhoto,
-                    myName,
-                    Modifier.size(96.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = TinderColors.Primary,
-                    shadowElevation = 0.dp,
-                    modifier = Modifier.padding(horizontal = 10.dp).size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Glyph("heart", Color.White, Modifier.size(22.dp))
-                    }
-                }
-                LivePhoto(
-                    otherPhoto,
-                    matched.user.displayName,
-                    Modifier.size(96.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                )
-            }
-            Text(
-                "Vous et ${matched.user.displayName} vous êtes likés réciproquement.",
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center
-            )
-            ActionButton(
-                "Envoyer un message",
-                Modifier.fillMaxWidth(),
-                enabled = !busy,
-                loading = busy,
-                onClick = onMessage
-            )
-            TextButton(onDismiss, Modifier.fillMaxWidth()) { Text("Continuer à découvrir") }
-        }
     }
 }
