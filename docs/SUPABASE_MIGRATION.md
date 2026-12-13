@@ -10,3 +10,11 @@
 ## Budget
 
 [Grille officielle](https://supabase.com/pricing) consultée le 13 décembre 2026. Free inclut 500 MB de base par projet, 1 GB de fichiers, 5 GB de trafic sortant et 5 GB en cache, 50 000 utilisateurs actifs mensuels et 2 millions de messages Realtime. Vérifier les quotas de l'organisation avant tout déploiement. Mesurer octets moyens × nombre de médias conservés, octets livrés × vues non cachées et événements × destinataires. Suivre aussi connexions simultanées, temps SQL, calcul et stockage temporaire. Pas d'estimation financière sans mesures. Aucun forfait activé.
+
+## État de la cible d’essai
+
+La migration locale crée la correspondance `private.legacy_identities(firebase_uid,user_id)`. Elle reste vide jusqu’à validation d’un export. Les comptes de test sont créés par l’API Auth locale et supprimés à la fin de chaque scénario. Les preuves et médias de ces jeux d’essai sont purgés par Ktor. Le démarrage de la pile, son arrêt avec sauvegarde et sa reprise ont été contrôlés sans reset.
+
+La durée de rétention des justificatifs est maintenant appliquée par le serveur local. La table de vérification conserve l’historique des décisions et des motifs. Les journaux applicatifs ne doivent jamais inclure les corps, codes, mots de passe ou jetons. Les journaux de développement Next.js peuvent inclure des identifiants de chemin. Les anonymiser et définir une rétention avant toute exploitation publique.
+
+Les estimations de consommation restent à mesurer sur une charge représentative. Sur la base des plafonds du code, une page renvoie jusqu’à 20 publications. Si les 20 contiennent chacune un JPEG au plafond et sont toutes consultées hors cache, les seuls fichiers peuvent atteindre 19 000 000 octets. Ce calcul est une borne théorique. Le mode économe évite le chargement automatique de ces photos. Le cache mobile est limité à 3 Mio en mémoire, pendant au plus une minute par entrée et sans persistance des justificatifs.

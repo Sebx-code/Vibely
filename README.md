@@ -1,163 +1,87 @@
-# Tinder
+# Vibely
 
-L’application étudiante cible Android et iOS avec Kotlin Multiplatform et Compose. La console de vérification est une application Next.js dans `admin/`. Les deux utilisent le serveur Ktor et Firebase. Les anciens clients web et bureau ne figurent plus dans les modules distribués.
+**Your campus. Your people. Your vibe.**
 
-## Lancement
+Réseau social étudiant pour Android et iOS, d’abord au Cameroun. Développement local uniquement. Le backend métier est en Kotlin/Ktor. La console Next.js est réservée à l’administration.
 
-Configurer le compte administrateur, la console et les règles Firestore selon le [guide du parcours étudiant](docs/VERIFICATION_ETUDIANTE.md).
+## Lancer en local
 
-```sh
-./kotlin run -m server
+Prévoir Docker, Node 24, JDK 21, les outils Android, Xcode sur macOS pour iOS, Python 3 et les utilitaires PostgreSQL. Le lanceur Kotlin est fourni dans le dépôt. Utiliser uniquement des identités et justificatifs fictifs.
+
+**Avant de démarrer Docker Desktop**, configurer la [publication des ports sur localhost par défaut](https://docs.docker.com/desktop/features/networking/). Sur le Mac de test, la configuration du réseau bridge seule laissait Docker annoncer 0.0.0.0 et [::]. Le lanceur contrôle les interfaces publiées après démarrage et arrête la pile avec sauvegarde si elles ne sont pas locales. Effectuer cette vérification sur un réseau de confiance, les ports pouvant être publiés pendant le démarrage.
+
+Depuis la racine, installer la CLI Supabase 3.6.0 hors du dépôt et démarrer les services. Réutiliser la même variable de chemin dans les terminaux suivants ou mettre le binaire dans le PATH.
+
+~~~sh
+npm install --prefix "$HOME/.local/vibely-tools" --no-audit --no-fund supabase@3.6.0
+export SUPABASE_CLI="$HOME/.local/vibely-tools/node_modules/.bin/supabase"
+python3 scripts/vibely.py start
+"$SUPABASE_CLI" migration list
+~~~
+
+Les migrations s’appliquent au premier lancement. Sur une pile locale existante, relire les migrations avant d’exécuter `"$SUPABASE_CLI" migration up`. Ne pas utiliser de reset. Ne pas partager les clés affichées par la CLI.
+
+Dans deux terminaux distincts avec cette même variable, lancer le serveur puis la console.
+
+~~~sh
+python3 scripts/vibely.py server
+~~~
+
+~~~sh
+npm --prefix admin ci
+python3 scripts/vibely.py admin
+~~~
+
+Le script lit le statut CLI et limite les connexions au poste local. Il ne crée aucun fichier de secrets. L’API écoute sur 127.0.0.1:8082, Supabase sur 127.0.0.1:54321 et la console sur [127.0.0.1:3000](http://127.0.0.1:3000). Les codes de confirmation et de récupération sont dans [Mailpit local](http://127.0.0.1:54324). Après une modification des modèles de courriel, redémarrer les services avec `"$SUPABASE_CLI" stop --project-id vibely-local` puis la commande start ci-dessus.
+
+Démarrer un émulateur Android ou un simulateur iOS compatible, puis choisir la commande correspondante.
+
+~~~sh
 ./kotlin run -m androidApp
 ./kotlin run -m iosApp
-```
+~~~
 
-Lancer chaque commande dans un terminal distinct. Le répertoire `app/shared/` contient le code mobile commun, `core/` les contrats et `server/` le backend.
+Le client utilise 10.0.2.2 sur émulateur Android et localhost sur simulateur iOS. Un téléphone physique nécessite une configuration réseau et TLS distincte. Aucune adresse de production n’est intégrée.
 
-### Testing
+## Premier compte de revue
 
-Run the project's tests with `./kotlin test`, or `./kotlin test -m <module>` for a single module.
+Créer un compte de test distinct et confirmer son adresse. Dans PostgreSQL **local** sur le port 54322, insérer l’UUID du compte confirmé dans la liste des administrateurs. Remplacer l’adresse par celle du compte de revue. Une insertion unique est attendue. Ne jamais donner ce droit au compte qui soumet son propre justificatif.
 
----
+~~~sql
+insert into private.reviewers(user_id)
+select id from auth.users
+where lower(email)=lower('adresse-de-revue@example.test') and email_confirmed_at is not null
+on conflict do nothing;
+~~~
 
-Learn more
-about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html), [Kotlin Toolchain](https://kotlin-toolchain.org/latest/), [Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/), [Kotlin/Wasm](https://kotl.in/wasm/), [Ktor](https://ktor.io/).
+Ouvrir la console, se connecter, vérifier le justificatif et décider. L’app vérifie à nouveau le statut d’une demande en attente toutes les quinze secondes.
 
-## Connected frontend
+## Vérification
 
-The app opens on Firebase sign-in and uses the local Ktor API. The public Firebase Web
-API key supplied for this project is configured in `app/shared/src/data/ClientDefaults.kt`.
-It is not an Admin credential. Enable **Email/Password** in Firebase Authentication,
-and make sure the backend Admin credentials belong to that same Firebase project.
+~~~sh
+bash tests/vibely/postgres.sh
+bash tests/vibely/ktor.sh
+./kotlin test -m shared -p jvm
+./kotlin build -m androidApp
+./kotlin build -m iosApp -p iosSimulatorArm64
+npm --prefix admin run typecheck
+npm --prefix admin run build
+~~~
 
-Start the backend using your existing Application Default Credentials configuration:
+Les deux premiers scripts créent chacun une base PostgreSQL temporaire. Le test Ktor remplace Auth et Storage par des doublures. Avec la pile Supabase et Ktor locaux actifs, `python3 tests/vibely/local_stack.py` exerce aussi les services réels avec des identités générées pendant le test. Ne pas utiliser une base partagée.
 
-```sh
-./kotlin run -m server
-```
+## Documentation
 
-Android emulator defaults to `http://10.0.2.2:8082`, and iOS simulator to `http://localhost:8082`.
-For a physical device, set the reachable HTTPS backend address in the target’s
-`app/shared/src@<platform>/data/ApiConfig.kt` before building.
-The JVM default can be overridden with `TINDER_API_URL`.
+[Audit](docs/AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) · [Migration](docs/SUPABASE_MIGRATION.md) · [Plan produit](docs/VIBELY_REDESIGN_PLAN.md) · [Résultats et limites](docs/PROGRESS.md) · [Administration](admin/README.md)
 
-Implemented live flows:
+La version historique est conservée au commit 486d08c. Le serveur historique nécessite désormais un choix explicite `VIBELY_BACKEND=firebase` hors émulateur et la console `ADMIN_AUTH_PROVIDER=firebase`. Les notes de l’ancien projet sont [archivées](docs/README_FIREBASE.md). Ne jamais connecter les tests à Firebase de production.
 
-- Firebase email/password sign-in, sign-up and password reset, with in-memory tokens
-  and refresh before expiry or once after an API 401.
-- Profile creation (server and client 18+ checks), profile/interests editing, discovery
-  preferences and city search (Open-Meteo / GeoNames). Discovery works without a city. Distance is shown when both cities are available.
-  Registration only asks for name, birth date, gender and who to meet, with an optional city.
-  City searches send only the entered place name to Open-Meteo, without Firebase credentials.
-  Its public endpoint is for non-commercial development; configure a suitable plan before commercial deployment.
-- Adult profile discovery ranked within each page by preferences and proximity, with cursor pagination and exclusion of swiped, matched,
-  inactive and blocked users. Pass maps to the backend's `DISLIKE` value.
-- Idempotent swipes, transactional reciprocal matches and conversation creation.
-- Conversation list and the 50 latest messages, refreshed every five seconds while the
-  Messages screen is open. Message retries retain a client ID and are deduplicated by
-  the server. Failed sends retain their content and show a retry action.
-- Server-confirmed block, report and unmatch, and account deletion.
-- Import photos from the device or add hosted HTTPS photos; choose a primary photo and remove photos with confirmation.
+### Tests des services locaux
 
-Contracts are shared in `core/src/api`; transport is in `app/shared/src/data`, connected
-screens/state in `app/shared/src/live`, and reusable UI components in
-`app/shared/src/ui`. See [API details](docs/API.md).
+~~~sh
+python3 tests/vibely/email_flow.py
+python3 tests/vibely/local_stack.py --mobile
+python3 tests/vibely/local_stack.py --realtime
+~~~
 
-### Local browser configuration
-
-CORS defaults allow `localhost` and `127.0.0.1` on ports 8080 and 8081. For another
-frontend origin, set a comma-separated `CORS_ORIGINS` on the server, for example:
-
-```sh
-CORS_ORIGINS=http://localhost:8084,http://127.0.0.1:8084 ./kotlin run -m server
-```
-
-No wildcard origins, embedded Admin credentials or authentication bypass are used.
-Android/iOS permit local development HTTP; remote API URLs require HTTPS.
-
-### Remaining limitations
-
-- Sessions and drafts are in memory and reset when the app closes. No secure persistent
-  token storage is configured yet.
-- Messaging uses HTTP polling, not WebSockets; older-message pagination is not yet exposed.
-- Existing HTTPS photo URLs render with a bounded download and retry. Raw Storage object
-  paths show a placeholder until a media URL resolver/upload service is configured. Received-likes listing, Rewind and Boost are not exposed
-  as live actions.
-- The iOS simulator arm64 build produces Tinder.app. Xcode warns that a bundled ICU object targets iOS 18.5 while the project targets 18.0. The student verification flow has not been exercised on a physical iPhone.
-
-### Tests
-
-```sh
-./kotlin test -m server -p jvm
-./kotlin test -m shared -p jvm --include-classes org.example.tinder.TinderApiTest --include-classes org.example.tinder.ProfileValidationTest --include-classes org.example.tinder.LiveStateTest
-```
-
-These checks use Ktor test hosts and a mocked HTTP engine, without writing to the live
-Firebase project. A separate [two-account local E2E suite](tests/e2e/README.md) exercises
-the real backend and Kotlin client against Firebase Auth/Firestore emulators. The run covering different cities, missing locations and differing preferences
-passed 94 HTTP checks, 12 client tests and 11 server tests. Graphical UI interaction
-and the remote Firebase configuration are not covered. The removed demo and template greeting tests are no longer part of the app. The retained
-client tests cover real API behavior, account state and registration validation.
-
-The broader Wasm build/test task was previously blocked by the toolchain downloading pnpm 11.28.8 from a release URL
-that returns HTTP 404.
-
-## Assistant d’aide et recherche de profils
-
-Le bouton **Aide** de l'en-tête ouvre deux modes : aide documentaire et recherche de
-profils par bio/intérêts. Les routes POST `/api/help` et `/api/recommendations` nécessitent
-un ID token Firebase. Les sources sont affichées dans la réponse.
-
-Le corpus public est `server/resources/help.md` (recompiler/redémarrer après modification).
-La récupération est lexicale, insensible aux accents. La recherche de profils réutilise
-les exclusions et préférences de Discovery, parcourt 30 documents par page et renvoie
-jusqu'à cinq correspondances. Elle ne recherche pas dans les messages privés.
-
-La génération utilise exclusivement Ollama local sur `127.0.0.1:11434`, avec le modèle
-indiqué par `RAG_MODEL`. Après avoir installé/démarré Ollama et téléchargé un modèle
-adapté à votre machine, lancez le backend avec son nom exact :
-
-```sh
-RAG_MODEL=nom-du-modele-installe ./kotlin run -m server
-```
-
-Sans `RAG_MODEL`, les extraits et résultats restent disponibles, clairement présentés
-comme recherche documentaire, sans génération. Aucun modèle n'est téléchargé par l'app.
-Le client Ollama limite la génération à 12 secondes et deux requêtes simultanées ; un
-premier chargement de modèle lent peut demander de réessayer après préchauffage.
-L'intégration suit [l'API Chat Ollama](https://docs.ollama.com/api/chat).
-
-Voir [l'audit fonctionnalités et UX/UI](docs/AUDIT-2026-12-01.md) pour les corrections,
-les limites du classement lexical et la recette encore nécessaire.
-
-
-## Corrections de l’audit du 10 décembre
-
-Les profils et photos appliquent les mêmes règles de visibilité et blocage. Le cache global
-client de photos a été retiré pour éviter les réutilisations entre comptes/serveurs. La photo
-principale est prioritaire dans toutes les listes, avec remplacement automatique après suppression.
-Les brouillons de profil restent dans la session lors des changements d’onglet (pas après fermeture).
-Les accusés de lecture concernent les messages entrants visibles. Les recherches de profils
-conservent leur question et leur curseur dans Découverte, avec une action Effacer.
-
-**Suppression de compte** : confirmation dans Profil ; les photos locales, intérêts, swipes,
-matchs, conversations et leurs messages, blocages, signalements liés, abonnement et identité
-Firebase sont supprimés. Un marqueur minimal `account_deletions/{uid}` est conservé pour
-empêcher la réutilisation des anciens jetons et reprendre les opérations interrompues.
-Le profil est masqué dès le début. Le processus serveur local réessaie les suppressions
-incomplètes toutes les 60 secondes et après redémarrage. Le serveur doit garder accès au même
-volume `UPLOAD_DIR`. Cette reprise vise le déploiement local à un serveur ; elle n'est pas une
-coordination distribuée entre plusieurs instances. Les photos hébergées ailleurs ne sont pas
-supprimées de leur hébergeur. Aucun compte réel n'a été supprimé lors du développement.
-
-## Interface connectée
-
-L’application propose uniquement Découverte, Explorer, Messages et Profil. Les profils
-et conversations viennent du backend ; aucun profil fictif ni mode hors ligne n’est
-embarqué. L’onglet de likes reçus, les boutons Boost/retour arrière non implémentés et
-les écrans de présentation ont été retirés. Les tests automatisés et les émulateurs
-restent dans les dossiers de test, séparés de l’interface distribuée.
-
-Le style commun utilise des fonds unis, des bordures fines, des formulaires et boutons
-aux mêmes arrondis, sans dégradés ni ombres décoratives. Les [photos d’authentification](docs/PHOTO-CREDITS.md)
-servent uniquement d’illustrations d’accueil, jamais de profils d’utilisateurs.
+Le premier test utilise Mailpit et consomme deux envois locaux. Le deuxième demande le serveur et la console sur leurs ports par défaut. Il pilote le client Kotlin partagé sur JVM et les formulaires SSR, sans lancer un simulateur. Le troisième utilise le client JS installé dans admin pour vérifier la remise d’un message au destinataire et son absence pour un tiers. Les scénarios doivent être exécutés sur une pile de développement dédiée.
