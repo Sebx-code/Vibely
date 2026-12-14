@@ -93,7 +93,7 @@ def review_in_console(student, reviewer, admin_token):
             proof_url = web.WEB+f"/proofs/{student}/{version}"
             assert web.http(proof_url).startswith(b"\xff\xd8")
             web.form(web.WEB+"/?view=verifications&request="+version,"submissionId",
-                {"decision":"approve" if approve else "reject","reason":"" if approve else "Année illisible"})
+                {"decision":"approve" if approve else "reject","verifiedBirthDate":"2000-01-02" if approve else "", "reason":"" if approve else "Date illisible"})
             web.http(proof_url,expected=404)
         assert client.wait(timeout=120)==0, "Kotlin mobile verification failed"
         print("Kotlin client, Supabase Auth and Storage, Ktor, Next.js SSR and private proofs passed.")
@@ -110,32 +110,84 @@ try:
     users = [account(),account()]
     for number,(uid, token) in enumerate(users):
         request(server+"/users","POST",token,{"displayName":"Local "+str(number),"birthDate":"2000-01-02"})
-        request(server+"/feed",token=token,expected=[403])
+        assert isinstance(request(server+"/feed",token=token), list)
+        request(server+"/feed","POST",token,{"text":"Non vérifié"},expected=[403])
+        if number == 1:
+            author = users[0][1]
+            preview = request(server+"/feed/photo","POST",author,proof,photo=True)
+            path = server+"/feed/"+preview["id"]
+            request(path+"/comments","POST",author,{"text":"Photo du jour"})
+            assert any(row["id"]==preview["id"] for row in request(server+"/feed",token=token))
+            assert request(server[:-4]+preview["imagePath"],token=token).startswith(b"\xff\xd8")
+            assert request(path+"/comments",token=token)[0]["text"]=="Photo du jour"
+            request(path+"/comments","POST",token,{"text":"Test"},expected=[403])
+            request(path+"/reaction","POST",token,expected=[403])
+            request(path+"/saved","PUT",token,expected=[403])
+            request(server+"/feed/saved",token=token,expected=[403])
+            request(server+"/notifications",token=token,expected=[403])
+            request(server+"/feed/photo","POST",token,proof,photo=True,expected=[403])
         if number == 0 and "--mobile" in sys.argv:
             review_in_console(uid,reviewer,admin_token)
             continue
-        request(server+"/student-verification","POST",token,proof,photo=True)
+        request(server+"/age-verification","POST",token,proof,photo=True)
+        assert isinstance(request(server+"/feed",token=token),list)
+        request(server+"/feed","POST",token,{"text":"En attente"},expected=[403])
         items = request(server+"/admin/verifications",token=admin_token)
         version = next(item["submissionId"] for item in items if item["uid"]==str(uid))
         prefix = server+f"/admin/verifications/{uid}"
         request(prefix+"/proof/"+version,token=token,expected=[403])
         assert request(prefix+"/proof/"+version,token=admin_token).startswith(b"\xff\xd8")
-        request(prefix+"/decision","POST",admin_token,{"submissionId":version,"approve":True})
-        assert request(server+"/student-verification",token=token)["status"]=="APPROVED"
+        request(prefix+"/decision","POST",admin_token,{"submissionId":version,"approve":True,"verifiedBirthDate":"2000-01-02"})
+        assert request(server+"/age-verification",token=token)["status"]=="APPROVED"
+        if number == 1:
+            request(path+"/reaction","POST",token)
+            request(path+"/comments","POST",token,{"text":"Validé"})
     (a,ta),(b,tb) = users
     post = request(server+"/feed/photo","POST",ta,proof,photo=True)
     assert request(server[:-4]+post["imagePath"],token=tb).startswith(b"\xff\xd8")
     request(server+f"/friends/{b}","POST",ta)
+    def inbox(token):
+        return request(server+"/notifications",token=token)
+    assert {row["kind"] for row in inbox(ta)} == {"COMMENT", "REACTION"}
+    invitation, = inbox(tb)
+    assert invitation["kind"] == "FRIEND" and invitation["targetId"] == str(a)
     request(server+f"/friends/{a}/accept","POST",tb)
+    assert inbox(tb) == []
     chat = request(server+"/conversations",token=ta)[0]["id"]
     request(server+f"/conversations/{chat}/messages","POST",ta,{"content":"Bonjour","clientMessageId":"test"})
     assert request(server+f"/conversations/{chat}/messages",token=tb)[0]["content"]=="Bonjour"
+    ref = "vibely:post:" + post["id"]
+    request(server+f"/conversations/{chat}/messages","POST",ta,{"content":ref,"clientMessageId":"test-share"})
+    assert request(server+f"/conversations/{chat}/messages",token=tb)[0]["content"]==ref
+    item, = inbox(tb)
+    assert item["kind"] == "MESSAGE" and item["targetId"] == chat
+    assert ref not in json.dumps(item) and not item.get("read",False)
+    for _ in range(2):
+        request(server+"/notifications/read","PUT",tb,{"ids":[item["id"]]},expected=[204])
+    assert inbox(tb)[0]["read"]
+    detail = server+"/feed/"+post["id"]
+    assert request(detail,token=tb)["id"] == post["id"]
+    request(detail+"/saved","PUT",tb)
+    assert [row["id"] for row in request(server+"/feed/saved",token=tb)] == [post["id"]]
+    assert request(server+"/feed/saved",token=ta) == []
+    circle = request(server+"/circles","POST",ta,{"name":"Cercle local","description":""})
+    group = server+"/circles/"+circle["id"]
+    request(group+"/invite/"+str(b),"POST",ta)
+    assert {row["kind"] for row in inbox(tb)} == {"MESSAGE","CIRCLE"}
+    request(group+"/feed",token=tb,expected=[403])
+    request(group+"/accept","POST",tb)
+    private = request(group+"/feed","POST",tb,{"text":"Entre nous","sensitive":True})
+    assert request(group+"/feed",token=ta)[0]["sensitive"]
+    request(server+"/feed/"+private["id"],token=ta,expected=[404])
     if "--realtime" in sys.argv:
         subprocess.run(["node", str(root/"tests/vibely/realtime.mjs")],check=True,text=True,timeout=60,
             input=json.dumps(dict(key=public,sender=ta,recipient=tb,outsider=admin_token,thread=chat)))
     request(server+"/blocks","POST",tb,{"blockedId":str(a)})
     request(server+f"/conversations/{chat}/messages",token=ta,expected=[403])
-    print("Local Supabase Auth, Storage, Ktor, review, photo, chat and blocking passed.")
+    request(detail,token=tb,expected=[404])
+    assert request(server+"/feed/saved",token=tb) == []
+    assert inbox(ta) == inbox(tb) == []
+    print("Local review, photos, bookmarks, sharing, circles, notifications and blocking passed.")
 finally:
     # Only identities generated during this invocation.
     for uid in reversed(created):
