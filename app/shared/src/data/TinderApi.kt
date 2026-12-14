@@ -195,6 +195,17 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         json.decodeFromString(request(HttpMethod.Post, "/api/circles/${id(id)}/feed", json.encodeToJsonElement(NewPost(text, sensitive))))
     suspend fun invite(circleId: String, uid: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/invite/${id(uid)}") }
     suspend fun acceptCircle(circleId: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/accept") }
+    suspend fun declineCircle(circleId: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/decline") }
+    suspend fun leaveCircle(circleId: String) { request(HttpMethod.Delete,"/api/circles/${id(circleId)}/membership") }
+    suspend fun circleMembers(circleId: String): List<CircleMember> =
+        json.decodeFromString(request(HttpMethod.Get,"/api/circles/${id(circleId)}/members"))
+    suspend fun removeFromCircle(circleId: String, uid: String, invitation: Boolean) {
+        val path = if (invitation) "invitations" else "members"
+        request(HttpMethod.Delete,"/api/circles/${id(circleId)}/$path/${id(uid)}")
+    }
+    suspend fun changeCircleRole(circleId: String, uid: String, role: String) {
+        request(HttpMethod.Put,"/api/circles/${id(circleId)}/members/${id(uid)}/role",json.encodeToJsonElement(CircleRoleChange(role)))
+    }
     suspend fun requestFriend(uid: String) { request(HttpMethod.Post,"/api/friends/${id(uid)}") }
     suspend fun friendRequests(): List<UserResponse> = json.decodeFromString(request(HttpMethod.Get, "/api/friends/requests"))
     suspend fun acceptFriend(uid: String) { request(HttpMethod.Post,"/api/friends/${id(uid)}/accept") }

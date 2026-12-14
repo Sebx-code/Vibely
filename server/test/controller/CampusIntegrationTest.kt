@@ -8,6 +8,8 @@ import java.sql.DriverManager
 import java.util.UUID
 import kotlin.test.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
 import org.example.tinder.api.ActivityNotice
@@ -22,6 +24,109 @@ import org.example.tinder.server.campusModule
 class CampusIntegrationTest {
     private val url = System.getenv("VIBELY_TEST_DB_URL")
     private val password = System.getenv("VIBELY_TEST_DB_PASSWORD")
+
+    @Test fun circleRolesAndRevocationAreEnforcedOnEveryRoute() {
+        assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
+        val owner = UUID.randomUUID()
+        val manager = UUID.randomUUID()
+        val member = UUID.randomUUID()
+        val guest = UUID.randomUUID()
+        val users = listOf(owner,manager,member,guest).joinToString(",") { "'$it'" }
+        fun sql(query: String) {
+            DriverManager.getConnection(url,"postgres",password).use { db ->
+                db.createStatement().use { it.executeUpdate(query) }
+            }
+        }
+        sql("insert into auth.users(id) select unnest(array[$users]::uuid[])")
+        val circle = UUID.randomUUID()
+        val database = CampusDatabase(requireNotNull(url),"postgres",requireNotNull(password))
+        try {
+            sql("insert into private.profiles(id,name,birth_date) select id,'Membre','2000-01-01' from auth.users where id in ($users)")
+            sql("""insert into private.verifications(user_id,status,kind,expires_at)
+                select id,'VERIFIED','AGE',now()+interval '1 year' from private.profiles where id in ($users)""")
+            sql("insert into private.circles(id,name) values('$circle','Entre potes')")
+            sql("insert into private.circle_members(circle_id,user_id,role) values('$circle','$owner','OWNER')")
+            testApplication {
+                application { campusModule(database, FakeCampusGateway()) }
+                val root = "/api/circles/$circle"
+                suspend fun checkAs(actor: UUID, verb: HttpMethod, route: String, status: Int = 204, body: String? = null): String {
+                    val response = client.request(if(route.startsWith("/api/")) route else root+route) {
+                        method = verb
+                        header(HttpHeaders.Authorization,"Bearer $actor")
+                        if(body != null) { contentType(ContentType.Application.Json); setBody(body) }
+                    }
+                    val result = response.bodyAsText()
+                    assertEquals(status,response.status.value,"$verb $route $result")
+                    return result
+                }
+                val post = HttpMethod.Post
+                val delete = HttpMethod.Delete
+                val get = HttpMethod.Get
+                suspend fun role(actor: UUID, person: UUID, role: String, status: Int = 204) =
+                    checkAs(actor,HttpMethod.Put,"/members/$person/role",status,"""{"role":"$role"}""")
+                checkAs(owner,delete,"/membership",409)
+                checkAs(owner,post,"/invite/$manager")
+                checkAs(manager,get,"/members",403)
+                checkAs(manager,post,"/decline")
+                checkAs(manager,post,"/accept",403)
+                assertEquals("[]",checkAs(manager,get,"/api/notifications",200))
+                checkAs(owner,post,"/invite/$manager")
+                checkAs(manager,post,"/accept")
+                checkAs(manager,post,"/decline",403)
+                checkAs(manager,post,"/invite/$member",403)
+                role(manager,manager,"ADMIN",403)
+                role(owner,manager,"INVALID",400)
+                role(owner,manager,"ADMIN")
+                checkAs(manager,delete,"/members/$owner",403)
+                checkAs(manager,post,"/invite/$guest")
+                checkAs(manager,delete,"/invitations/$guest")
+                checkAs(guest,post,"/accept",403)
+                checkAs(manager,post,"/invite/$member")
+                checkAs(member,post,"/accept")
+                checkAs(manager,delete,"/invitations/$member",409)
+                checkAs(manager,post,"/invite/$guest")
+                assertFalse(checkAs(member,get,"/members",200).contains(guest.toString()))
+                assertContains(checkAs(manager,get,"/members",200),guest.toString())
+                role(owner,manager,"MEMBER")
+                checkAs(guest,post,"/accept",403)
+                role(owner,manager,"ADMIN")
+                val publication = Json.decodeFromString<CommunityPost>(checkAs(owner,post,"/feed",201,"""{"text":"Privé"}"""))
+                checkAs(member,get,"/feed",200)
+                checkAs(manager,delete,"/members/$member")
+                checkAs(member,get,"/members",403)
+                checkAs(member,get,"/feed",403)
+                checkAs(member,post,"/feed",403,"""{"text":"Texte"}""")
+                checkAs(member,get,"/api/feed/"+publication.id+"/comments",404)
+                checkAs(member,post,"/api/feed/"+publication.id+"/reaction",404)
+                checkAs(owner,post,"/invite/$guest")
+                checkAs(guest,post,"/api/blocks",204,"""{"blockedId":"$owner"}""")
+                checkAs(guest,post,"/accept",403)
+                assertEquals("[]",checkAs(guest,get,"/api/circles",200))
+                // Two taps from different sessions must not both transfer the same circle.
+                val transfers = coroutineScope {
+                    List(2) {
+                        async {
+                            client.put("$root/members/$manager/role") {
+                                header(HttpHeaders.Authorization,"Bearer $owner")
+                                contentType(ContentType.Application.Json)
+                                setBody("""{"role":"OWNER"}""")
+                            }.status.value
+                        }
+                    }.map { it.await() }
+                }
+                assertEquals(listOf(204,403),transfers.sorted())
+                role(owner,manager,"MEMBER",403)
+                checkAs(manager,delete,"/membership",409)
+                checkAs(owner,delete,"/membership")
+                checkAs(owner,get,"/feed",403)
+                assertContains(checkAs(manager,get,"/members",200),"OWNER")
+            }
+        } finally {
+            database.close()
+            sql("delete from private.circles where id='$circle'")
+            sql("delete from auth.users where id in ($users)")
+        }
+    }
 
     @Test fun inboxListsOnlyLiveActivityAndReadMarkersBelongToTheirRecipient() {
         assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")

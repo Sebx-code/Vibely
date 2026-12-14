@@ -30,7 +30,7 @@ Références consultées le 13 décembre 2026 • [KMP et compatibilité Xcode/A
 - `CampusApplication.kt` installe JSON, gestion des erreurs et limite de 600 appels par minute et par adresse. `CampusController` décode les documents et limite les écritures à 75 par minute par identité. Limites en mémoire, à partager entre instances avant réplication.
 - `CampusSession` utilise auth-kt et realtime-kt 3.9.0. Les jetons restent en mémoire, le renouvellement passe par un verrou et la déconnexion demande une révocation. La perte du processus impose de se reconnecter. Les liens de récupération sont remplacés par des codes à six chiffres, expirant après dix minutes. Le stockage persistant des jetons devra utiliser Keychain et Android Keystore.
 - `LocalSupabase` vérifie les champs iss, aud, role, exp et sub et interroge Auth avec le jeton pour faire vérifier la signature par le service émetteur. Il recoupe l’UUID et la confirmation de l’adresse. Cette vérification réseau par requête est un compromis local. Prévoir validation JWKS avec rotation et révocation pour la montée en charge.
-- `CampusService` contrôle l’accès au fil, aux preuves, discussions et cercles. Les requêtes paramétrées sont dans `CampusProfiles`, `CampusCommunity` et `CampusDatabase`. HikariCP borne le pool à cinq connexions. Les transactions passent en SET LOCAL ROLE vibely_api, rôle sans connexion ni contournement RLS. Le lanceur local ouvre la connexion initiale avec le compte fourni par la CLI. Pour une future préproduction, créer un login dédié sans privilèges étendus.
+- `CampusService` contrôle l’accès au fil, aux preuves, discussions et cercles. Les requêtes paramétrées sont dans les dépôts CampusProfiles, CampusCommunity, CampusCircles, CampusModeration, CampusNotifications et CampusDatabase. HikariCP borne le pool à cinq connexions. Les transactions passent en SET LOCAL ROLE vibely_api, rôle sans connexion ni contournement RLS. Le lanceur local ouvre la connexion initiale avec le compte fourni par la CLI. Pour une future préproduction, créer un login dédié sans privilèges étendus.
 - `private` contient profils, dates de naissance, rôles, preuves, liens, invitations, commentaires, signalements et journal. Aucune exposition directe par la Data API. Les deux tables publiques ont RLS et des lectures limitées. Les prédicats privilégiés contrôlent l’identité via auth.uid() en schéma privé et ont un search_path vide. Le rôle API a des politiques plus larges et exige une autorisation métier préalable dans Ktor.
 - La paire d’amis est canonique grâce à un index unique sur les deux UUID triés. L’acceptation donne accès à la discussion individuelle, qui reprend l’UUID du lien. L’envoi est idempotent sur expéditeur, conversation et identifiant client. Le fil est trié par date et UUID décroissants. Le curseur est l’UUID du dernier élément visible, résolu côté serveur.
 - Seule la table messages est ajoutée à la publication. Le client s’abonne aux changements de la discussion active, réconcilie les données à l’activation de la réplication et retire son canal à la sortie. Un rafraîchissement HTTP de secours demeure à trente secondes dans Messages. Aucun événement Broadcast ou Presence privé n’est utilisé.
@@ -56,6 +56,21 @@ La console reçoit le type de signalement, la cible, le motif et un contexte lim
 Un membre de l’équipe de revue peut classer une demande (`DISMISS`) ou masquer le post signalé (`HIDE_POST`). Les clients historiques peuvent encore envoyer `remove` seul. Seul un membre de l’équipe avec `can_moderate` peut agir sur un signalement de compte, consulter les sanctions actives et les lever. Les comptes de l’équipe sont protégés. `SUSPEND` coupe l’accès pendant 7 jours et `BAN` le coupe sans date de fin. La levée cible l’UUID de la sanction, pour éviter de lever une autre décision prise entre-temps. Une double décision renvoie 409.
 
 La restriction concerne le compte Vibely. La session Auth reste utilisable pour consulter le statut ou supprimer son compte. Les appels communautaires suivants et les lectures directes de posts et messages sous RLS contrôlent le statut effectif. La synchronisation du centre d’activité redemande le statut après un refus 403. Les lecteurs non vérifiés le retrouvent à l’actualisation. Ni le motif du signalement ni l’identité du rapporteur ne sont transmis à la personne sanctionnée. La levée et l’expiration réappliquent les critères d’âge et le justificatif existant. Les anciennes publications restent visibles tant qu’elles ne sont pas masquées.
+
+## Cercles privés
+
+L’écran **Membres** s’ouvre depuis le fil du cercle. Les actions qui modifient les accès demandent confirmation.
+
+| Rôle | Droits |
+|---|---|
+| Invité | Accepter ou refuser. Aucun accès aux publications ou aux membres. |
+| Membre | Lire et publier dans le cercle, voir les membres visibles, quitter le cercle. |
+| Admin | Droits d’un membre, invitation, annulation et retrait d’un membre ordinaire. |
+| Propriétaire | Droits d’un admin, gestion des admins et transfert de propriété à un membre admissible. |
+
+Le transfert rend l’ancien propriétaire admin. Il peut alors quitter le cercle. Le propriétaire unique ne peut pas partir sans successeur. Un départ ou un retrait conserve les publications existantes et annule les invitations en attente envoyées par la personne. Une rétrogradation annule aussi ces invitations. Les profils bloqués ou masqués sont exclus de la liste ordinaire. L’équipe du cercle peut retirer un profil masqué sans voir son nom.
+
+Les modifications de membres sont sérialisées sur la ligne du cercle. Les permissions sont recalculées depuis la session à chaque requête. La perte d’accès vaut pour le fil, les commentaires et les réactions. L’écran ouvert contrôle son accès au premier plan toutes les 30 secondes, ou 90 secondes en économie de données. Le contenu déjà affiché peut subsister jusqu’au prochain contrôle réussi. Aucun mécanisme ne peut effacer les copies déjà effectuées par les membres.
 
 ## Favoris, partage et contenu sensible
 
@@ -132,5 +147,6 @@ sequenceDiagram
 | Exploration | GET /api/discovery, POST /api/help, POST /api/recommendations, GET /api/friends/requests, POST /api/friends/{uid}, POST /api/friends/{uid}/accept |
 | Notifications | GET /api/notifications, PUT /api/notifications/read |
 | Favoris privés | GET /api/feed/saved?before={id}, PUT DELETE /api/feed/{id}/saved |
-| Cercles | GET POST /api/circles, GET POST /api/circles/{id}/feed, POST /api/circles/{id}/invite/{uid}, POST /api/circles/{id}/accept |
+| Cercles | GET POST /api/circles, GET POST /api/circles/{id}/feed, POST /api/circles/{id}/invite/{uid}, POST /api/circles/{id}/accept, POST /api/circles/{id}/decline |
+| Membres | GET /api/circles/{id}/members, DELETE /api/circles/{id}/membership (départ), DELETE /api/circles/{id}/invitations/{uid} (annulation), DELETE /api/circles/{id}/members/{uid} (retrait), PUT /api/circles/{id}/members/{uid}/role (champ role parmi MEMBER, ADMIN et OWNER) |
 | Échanges | GET /api/conversations, GET POST /api/conversations/{id}/messages, PUT /api/conversations/{id}/messages/{mid}/read, POST /api/blocks, POST /api/reports, PUT /api/matches/{id}/unmatch (compatibilité de suppression du lien) |

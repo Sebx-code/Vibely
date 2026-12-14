@@ -18,6 +18,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.example.tinder.api.CommunityPost
 import org.example.tinder.api.CircleDto
+import org.example.tinder.api.CircleMember
+import org.example.tinder.data.ApiFailure
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import org.example.tinder.data.PickedPhoto
 import org.example.tinder.data.rememberPhotoPicker
 
@@ -287,6 +294,9 @@ internal fun CirclesScreen(state: LiveState) {
     val circleList = rememberLazyListState()
     var circles by remember { mutableStateOf<List<CircleDto>>(emptyList()) }
     var selected by remember { mutableStateOf<CircleDto?>(null) }
+    var roster by remember(selected?.id) { mutableStateOf<List<CircleMember>?>(null) }
+    var decision by remember { mutableStateOf<CircleDecision?>(null) }
+    val me = state.me?.uid.orEmpty()
     var sensitive by remember(selected?.id) { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var name by remember { mutableStateOf("") }
@@ -306,8 +316,93 @@ internal fun CirclesScreen(state: LiveState) {
             }
         }
     }
+    fun closeCircle(id: String) {
+        posts = emptyList()
+        roster = null
+        selected = null
+        decision = null
+        arrivingId = null
+        circles = circles.filterNot { it.id == id }
+        state.inbox.remove("CIRCLE",id)
+    }
+    suspend fun refreshRoster(circle: CircleDto) {
+        val people = state.api.circleMembers(circle.id)
+        val mine = people.firstOrNull { it.uid == me }
+        if (mine == null) {
+            closeCircle(circle.id)
+            return
+        }
+        selected = circle.copy(role = mine.role)
+        circles = circles.map { if (it.id == circle.id) it.copy(role = mine.role) else it }
+        roster = people
+    }
+    // A revocation or role change by someone else invalidates the open private view.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(selected?.id,lifecycle) {
+        val id = selected?.id ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                if (!state.busy) {
+                    try {
+                        val latest = state.api.circles()
+                        if (!state.busy && selected?.id == id) {
+                            circles = latest
+                            val current = latest.firstOrNull { it.id == id && it.role != "INVITED" }
+                            if (current == null) {
+                                closeCircle(id)
+                                state.error = state.api.copy("Tu n’as plus accès à ce cercle.", "You no longer have access to this circle.")
+                                return@repeatOnLifecycle
+                            }
+                            if (selected?.role != current.role) {
+                                selected = current
+                                decision = null
+                                roster = null
+                            }
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: ApiFailure) {
+                        if (e.status in 401..403 && selected?.id == id) closeCircle(id)
+                    } catch (_: Exception) { /* Retry on the next foreground refresh. */ }
+                }
+                delay(if (state.saveData) 90_000L else 30_000L)
+            }
+        }
+    }
+    decision?.let { choice ->
+        CircleConfirmation(choice, dismiss = { decision = null }) {
+            decision = null
+            state.action {
+                val id = choice.circle.id
+                val user = choice.person?.uid
+                when (choice.action) {
+                    CircleAction.DECLINE -> state.api.declineCircle(id)
+                    CircleAction.LEAVE -> state.api.leaveCircle(id)
+                    CircleAction.REMOVE, CircleAction.CANCEL ->
+                        state.api.removeFromCircle(id,requireNotNull(user),choice.action == CircleAction.CANCEL)
+                    CircleAction.PROMOTE -> state.api.changeCircleRole(id,requireNotNull(user),"ADMIN")
+                    CircleAction.DEMOTE -> state.api.changeCircleRole(id,requireNotNull(user),"MEMBER")
+                    CircleAction.TRANSFER -> state.api.changeCircleRole(id,requireNotNull(user),"OWNER")
+                }
+                if (user == null) closeCircle(id)
+                else {
+                    roster = null
+                    if (choice.action == CircleAction.TRANSFER) selected = choice.circle.copy(role = "ADMIN")
+                    refreshRoster(choice.circle)
+                }
+                state.notice = state.api.copy("Cercle mis à jour.", "Circle updated.")
+            }
+        }
+    }
     LaunchedEffect(selected?.id) { circleList.scrollToItem(0) }
     LaunchedEffect(arrivingId) { if (arrivingId != null) circleList.scrollToItem(2) }
+    val opened = selected
+    val members = roster
+    if (opened != null && members != null) {
+        CircleRoster(opened, members, me, state.busy, back = { roster = null },
+            refresh = { state.action { refreshRoster(opened) } },
+            choose = { action, person -> decision = CircleDecision(opened,action,person) })
+        return
+    }
     LazyColumn(state = circleList, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(t("Tes cercles", "Your circles"), style = MaterialTheme.typography.headlineMedium); Text(t("Pour les délires entre potes. Seuls les membres peuvent lire le fil du cercle.", "Just for friends. Only members can read the circle feed.")) }
         if (!state.api.isVibely) item { Text(t("Les cercles nécessitent le nouveau service Vibely.", "Circles require the new Vibely service.")) }
@@ -322,19 +417,21 @@ internal fun CirclesScreen(state: LiveState) {
                 Surface(Modifier.circleCelebration(joinedId == circle.id) { joinedId = null }, shape = VibeShape.card, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PrivateCircleHeader(circle)
-                        Text(when (circle.role) {
-                            "OWNER" -> t("Créateur du cercle", "Circle owner")
-                            "ADMIN" -> t("Admin", "Admin")
-                            "INVITED" -> t("Invitation", "Invitation")
-                            else -> t("Membre", "Member")
-                        }, style = MaterialTheme.typography.labelMedium)
-                        if (circle.role == "INVITED") VTextButton(enabled = !state.busy, onClick = { state.action {
-                            state.api.acceptCircle(circle.id)
-                            state.inbox.remove("CIRCLE", circle.id)
-                            circles = circles.map { if (it.id == circle.id) it.copy(role = "MEMBER") else it }
-                            joinedId = circle.id
-                        } }) { Text(t("Accepter l’invitation", "Accept invitation")) }
-                        else VTextButton(enabled = !state.busy, onClick = { state.action { posts = state.api.circleFeed(circle.id); selected = circle } }) { Text(t("Ouvrir", "Open")) }
+                        Text(circleRoleName(circle.role), style = MaterialTheme.typography.labelMedium)
+                        if (circle.role == "INVITED") {
+                            VButton(enabled = !state.busy, onClick = { state.action {
+                                state.api.acceptCircle(circle.id)
+                                state.inbox.remove("CIRCLE", circle.id)
+                                circles = circles.map { if (it.id == circle.id) it.copy(role = "MEMBER") else it }
+                                joinedId = circle.id
+                            } }) { Text(t("Accepter l’invitation", "Accept invitation")) }
+                            VTextButton({ decision = CircleDecision(circle,CircleAction.DECLINE) }, enabled = !state.busy, destructive = true) {
+                                Text(t("Refuser l’invitation", "Decline invitation"))
+                            }
+                        } else VTextButton(enabled = !state.busy, onClick = { state.action {
+                            posts = state.api.circleFeed(circle.id)
+                            selected = circle
+                        } }) { Text(t("Ouvrir", "Open")) }
                     }
                 }
             }
@@ -342,6 +439,9 @@ internal fun CirclesScreen(state: LiveState) {
             val circle = selected!!
             item {
                 VTextButton({ selected = null; arrivingId = null }, enabled = !state.busy) { Text(t("← Tous les cercles", "← All circles")) }; PrivateCircleHeader(circle)
+                VOutlinedButton({ state.action { refreshRoster(circle) } }, enabled = !state.busy) {
+                    Text(t("Membres", "Members"))
+                }
                 Text(t("Seuls les membres du cercle voient ce que tu publies ici.", "Only members of this circle can see what you post here."),
                     style = MaterialTheme.typography.bodyMedium)
                 VField(draft, { if (it.length <= 500) draft = it }, Modifier.fillMaxWidth(), label = { Text(t("Écrire au cercle", "Write to the circle")) })

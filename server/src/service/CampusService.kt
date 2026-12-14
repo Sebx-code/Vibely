@@ -186,15 +186,57 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
     suspend fun circles(actor: UUID) = participant(actor) { circles() }
     suspend fun createCircle(actor: UUID, body: NewCircle) = participant(actor) {
         val id = UUID.randomUUID()
+        require(body.name.trim().length in 2..64 && body.description.length <= 300)
         createCircle(id,body.name.trim(),body.description.trim())
         CircleDto(id.toString(),body.name.trim(),body.description.trim(),"OWNER")
     }
     suspend fun invite(actor: UUID, circle: UUID, target: UUID) = participant(actor) {
-        if (member(circle) !in setOf("OWNER","ADMIN")) denied()
+        if (!lockCircle(circle) || member(circle) !in setOf("OWNER","ADMIN")) denied()
         requireOther(target)
         invite(circle,target)
+        Unit
     }
-    suspend fun join(actor: UUID,circle: UUID) = participant(actor) { if(accept(circle)!=1) denied() }
+    suspend fun join(actor: UUID,circle: UUID) = participant(actor) {
+        if (!lockCircle(circle) || accept(circle)!=1) denied()
+    }
+    suspend fun decline(actor: UUID, circle: UUID) = participant(actor) {
+        if (!lockCircle(circle) || member(circle) != "INVITED") denied()
+        removeMembership(circle,uid)
+        Unit
+    }
+    suspend fun leave(actor: UUID, circle: UUID) = participant(actor) {
+        if (!lockCircle(circle)) denied()
+        requireMember(circle)
+        if (member(circle) == "OWNER") throw ConflictException("Transfère d’abord la propriété du cercle.")
+        removePendingInvitations(circle,uid)
+        removeMembership(circle,uid)
+        Unit
+    }
+    suspend fun members(actor: UUID, circle: UUID) = participant(actor) {
+        requireMember(circle)
+        circleMembers(circle,member(circle) in setOf("OWNER","ADMIN"))
+    }
+    suspend fun removeFromCircle(actor: UUID, circle: UUID, target: UUID, invitation: Boolean) = participant(actor) {
+        if (!lockCircle(circle) || target == uid) denied()
+        val role = member(circle)
+        if (role !in setOf("OWNER","ADMIN")) denied()
+        val other = circleRole(circle,target) ?: absent()
+        if (other == "OWNER" || (other == "ADMIN" && role != "OWNER")) denied()
+        if (invitation != (other == "INVITED")) conflict()
+        removePendingInvitations(circle,target)
+        removeMembership(circle,target)
+        Unit
+    }
+    suspend fun changeRole(actor: UUID, circle: UUID, target: UUID, body: CircleRoleChange) = participant(actor) {
+        require(body.role in setOf("MEMBER","ADMIN","OWNER"))
+        if (!lockCircle(circle) || member(circle) != "OWNER" || target == uid) denied()
+        val other = circleRole(circle,target) ?: absent()
+        if (other !in setOf("MEMBER","ADMIN") || other == body.role) conflict()
+        if (body.role != "MEMBER") requireOther(target)
+        if (body.role == "OWNER" && assignRole(circle,uid,"ADMIN") != 1) conflict()
+        if (body.role == "MEMBER") removePendingInvitations(circle,target)
+        if (assignRole(circle,target,body.role) != 1) conflict()
+    }
     suspend fun explore(actor: UUID,cursor: UUID?,interest: String?) = participant(actor) {
         val users = people(false,cursor,interest)
         DiscoveryResponse(users.take(30).map { DiscoveryProfile(it) },if(users.size>30) users[29].uid else null)

@@ -5,23 +5,6 @@ import java.sql.ResultSet
 import kotlinx.serialization.json.*
 import org.example.tinder.api.*
 
-internal fun CampusQueries.circles() = rows("""
-    select c.id,c.name,c.description,m.role from private.circles c join private.circle_members m on c.id=m.circle_id
-    where m.user_id=? order by c.created_at desc limit 100
-""",uid) { CircleDto(getString(1),getString(2),getString(3),getString(4)) }
-
-internal fun CampusQueries.createCircle(id: UUID, name: String, description: String) {
-    write("insert into private.circles(id,name,description) values(?,?,?)",id,name,description)
-    write("insert into private.circle_members(circle_id,user_id,role) values(?,?,'OWNER')",id,uid)
-}
-internal fun CampusQueries.invite(id: UUID, user: UUID) =
-    write("""
-        insert into private.circle_members(circle_id,user_id,role,invited_by,invitation_id,invited_at)
-        values(?,?,'INVITED',?,gen_random_uuid(),now())
-    """,id,user,uid)
-internal fun CampusQueries.accept(id: UUID) =
-    write("update private.circle_members set role='MEMBER' where circle_id=? and user_id=? and role='INVITED'",id,uid)
-
 internal fun CampusQueries.feed(
     circle: UUID?, before: UUID?, single: UUID? = null, includeSaved: Boolean = true, savedOnly: Boolean = false
 ) = rows("""

@@ -28,7 +28,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         # Vérification de l’âge
         Vibely est ouvert aux 18–35 ans. Tu peux lire le fil dès la création de ton profil. Pour participer, envoie une photo d’un justificatif officiel avec ta date de naissance visible. Masque les autres données. En cas de refus, consulte le motif avant de réessayer.
         # Cercles privés
-        Crée un cercle et invite tes potes. Seuls les membres qui ont accepté accèdent au fil privé.
+        Crée un cercle et invite tes potes. Seuls les membres qui ont accepté accèdent au fil privé. Dans Membres, tu peux quitter le cercle. Si tu es propriétaire, transfère le cercle à un autre membre avant de partir.
         # Messages et amis
         Envoie une demande depuis Explorer. La discussion est disponible après acceptation. Bloquer une personne interrompt les échanges.
         # Publications
@@ -38,7 +38,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         # Age verification
         Vibely is for people aged 18 to 35. You can read the feed right away. To participate, upload a photo of an official document showing your date of birth. Cover all other details.
         # Private circles
-        Create a circle and invite your friends. Only members who accepted can read the private feed.
+        Create a circle and invite your friends. Only members who accepted can read the private feed. Open Members to leave. If you own the circle, transfer ownership to another member first.
         # Messages and friends
         Send a friend request in Explore. You can chat after acceptance. Blocking someone ends the conversation.
         # Posts and photos
@@ -137,6 +137,18 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         post("/circles/{id}/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),call.id(),call.receive<NewPost>())) }
         post("/circles/{id}/invite/{uid}") { service.invite(call.actor(),call.id(),call.id("uid")); call.done() }
         post("/circles/{id}/accept") { service.join(call.actor(),call.id()); call.done() }
+        post("/circles/{id}/decline") { service.decline(call.actor(),call.id()); call.done() }
+        delete("/circles/{id}/membership") { service.leave(call.actor(),call.id()); call.done() }
+        get("/circles/{id}/members") { call.respond(service.members(call.actor(),call.id())) }
+        delete("/circles/{id}/invitations/{uid}") {
+            service.removeFromCircle(call.actor(),call.id(),call.id("uid"),invitation=true); call.done()
+        }
+        delete("/circles/{id}/members/{uid}") {
+            service.removeFromCircle(call.actor(),call.id(),call.id("uid"),invitation=false); call.done()
+        }
+        put("/circles/{id}/members/{uid}/role") {
+            service.changeRole(call.actor(),call.id(),call.id("uid"),call.receive()); call.done()
+        }
         get("/discovery") { call.respond(service.explore(call.actor(),call.cursor("cursor"),call.request.queryParameters["interest"])) }
         get("/friends/requests") { call.respond(service.requests(call.actor())) }
         post("/friends/{uid}") { service.friend(call.actor(),call.id("uid"),false); call.done() }

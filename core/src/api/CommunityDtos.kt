@@ -29,6 +29,12 @@ data class NewPost(val text: String, val sensitive: Boolean = false)
 data class CircleDto(val id: String, val name: String, val description: String, val role: String)
 
 @Serializable
+data class CircleMember(val uid: String, val role: String, val displayName: String? = null)
+
+@Serializable
+data class CircleRoleChange(val role: String)
+
+@Serializable
 data class NewCircle(val name: String, val description: String = "")
 
 @Serializable

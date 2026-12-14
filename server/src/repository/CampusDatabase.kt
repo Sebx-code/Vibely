@@ -58,6 +58,6 @@ internal class CampusQueries(private val db: Connection, val uid: UUID) {
     fun state(user: UUID = uid) = value("select private.age_state(?)",user)
     fun profileState() = value("select private.age_state(id) from private.profiles where id=?",uid)
     fun reviewer() = value("select user_id from private.reviewers where user_id=?",uid) != null
-    fun member(circle: UUID) = value("select role from private.circle_members where circle_id=? and user_id=?",circle,uid)
+    fun member(circle: UUID) = value("select role from private.circle_members where circle_id=? and user_id=? for share",circle,uid)
     fun visible(other: UUID) = value("select id from private.profiles where id=? and active and private.connected(?,id) and private.age_state(id)='VERIFIED'",other,uid) != null
 }

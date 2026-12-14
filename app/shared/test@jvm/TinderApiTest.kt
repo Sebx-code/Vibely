@@ -7,11 +7,53 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.example.tinder.api.*
 import org.example.tinder.data.*
+import org.example.tinder.live.CircleAction
+import org.example.tinder.live.circleActions
 import kotlin.test.*
 
 class TinderApiTest {
     private val auth="""{"localId":"user-a","idToken":"token-1","refreshToken":"refresh-1","expiresIn":"3600"}"""
     private fun jsonHeaders()=headersOf(HttpHeaders.ContentType,"application/json")
+    @Test fun circleActionsRespectRoleAndIdentity() {
+        val member = CircleMember("member","MEMBER","Membre")
+        val owner = CircleMember("owner","OWNER","Propriétaire")
+        val admin = CircleMember("admin","ADMIN","Admin")
+        assertTrue(circleActions("OWNER",owner,"owner").isEmpty())
+        assertTrue(circleActions("MEMBER",admin,"member").isEmpty())
+        assertTrue(circleActions("ADMIN",owner,"admin").isEmpty())
+        assertTrue(circleActions("ADMIN",admin,"second-admin").isEmpty())
+        assertEquals(listOf(CircleAction.REMOVE),circleActions("ADMIN",member,"admin"))
+        assertEquals(listOf(CircleAction.CANCEL),circleActions("OWNER",member.copy(role="INVITED"),"owner"))
+        assertEquals(listOf(CircleAction.REMOVE),circleActions("OWNER",member.copy(displayName=null),"owner"))
+        assertEquals(listOf(CircleAction.DEMOTE,CircleAction.TRANSFER,CircleAction.REMOVE),circleActions("OWNER",admin,"owner"))
+        assertContains(circleActions("OWNER",member,"owner"),CircleAction.PROMOTE)
+    }
+
+    @Test fun circleMembershipRequestsUseDistinctAuthenticatedRoutes() = runBlocking {
+        val calls = mutableListOf<String>()
+        val api = TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(MockEngine { req ->
+            if (req.url.host == "identitytoolkit.googleapis.com") respond(auth,headers=jsonHeaders())
+            else {
+                assertEquals("Bearer token-1",req.headers[HttpHeaders.Authorization])
+                calls += req.method.value + " " + req.url.encodedPath
+                if (req.method == HttpMethod.Get) respond("""[{"uid":"other","role":"MEMBER"}]""",headers=jsonHeaders())
+                else respond("",HttpStatusCode.NoContent)
+            }
+        }))
+        try {
+            api.signIn("a@example.test","fake-password")
+            assertNull(api.circleMembers("club").single().displayName)
+            api.declineCircle("club")
+            api.changeCircleRole("club","other","ADMIN")
+            api.removeFromCircle("club","other",true)
+            api.removeFromCircle("club","other",false)
+            api.leaveCircle("club")
+            assertEquals(listOf("GET /api/circles/club/members","POST /api/circles/club/decline",
+                "PUT /api/circles/club/members/other/role","DELETE /api/circles/club/invitations/other",
+                "DELETE /api/circles/club/members/other","DELETE /api/circles/club/membership"),calls)
+        } finally { api.close() }
+    }
+
     @Test fun campusSignupUsesSameTransportForKtorAndSupabase() = runBlocking {
         val requests = mutableListOf<String>()
         val http = HttpClient(MockEngine { request ->
