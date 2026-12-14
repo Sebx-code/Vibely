@@ -171,6 +171,14 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, verificationPath))
     suspend fun feed(before: String? = null): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/feed" + (before?.let { "?before=" + id(it) } ?: "")))
+    suspend fun notifications(): List<ActivityNotice> =
+        json.decodeFromString(request(HttpMethod.Get, "/api/notifications"))
+
+    suspend fun readNotices(ids: List<String>) {
+        require(ids.size in 1..50 && ids.distinct().size == ids.size)
+        request(HttpMethod.Put, "/api/notifications/read", json.encodeToJsonElement(ReadNotices(ids)))
+    }
+
     suspend fun savedFeed(before: String? = null): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/feed/saved" + (before?.let { "?before=" + id(it) } ?: "")))
     suspend fun getPost(postId: String): CommunityPost =

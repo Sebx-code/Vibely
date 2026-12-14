@@ -10,6 +10,8 @@ import org.example.tinder.ui.*
 import kotlin.random.Random
 
 class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
+    internal val inbox = ActivityInbox(api)
+    internal var noticeTarget by mutableStateOf<ActivityNotice?>(null)
     var saveData by mutableStateOf(false)
     var verification by mutableStateOf<VerificationState?>(null)
     var showVerification by mutableStateOf(false)
@@ -91,6 +93,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             waitingForConfirmation=true
             return@action
         }
+        inbox.clear()
+        noticeTarget = null
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
         viewingSaved=false;savedPosts=emptyList();arrivingPostId=null;verification=null;showVerification=false;feed=emptyList();destination=Destination.Feed
         me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null
@@ -142,6 +146,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
         verification = api.verification()
         if (!canParticipate) {
+            inbox.clear()
             viewingSaved = false
             savedPosts = emptyList()
             if (destination != Destination.Profile) destination = Destination.Feed
@@ -251,6 +256,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
     }
     fun signOut() {
+        inbox.clear()
+        noticeTarget = null
         revision++
         verification = null
         showVerification = false
@@ -275,6 +282,9 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             try {
                 api.markRead(conversationId, message.id)
                 readReceipts += message.id
+                if (inbox.items.any { it.kind == "MESSAGE" && it.id == message.id }) {
+                    inbox.remove("MESSAGE", conversationId)
+                }
             }
             catch(e: CancellationException) {throw e}
             catch(_: Exception) {return} // Retry on the next visibility/poll tick.
@@ -287,6 +297,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             "report" -> api.report(uid,reason,details)
         }
         if(action!="report") {
+            inbox.clear()
             photos.clear()
             profiles=profiles.filterNot {it.user.uid==uid}
             conversations=conversations.filterNot {it.otherUser.uid==uid}

@@ -233,7 +233,16 @@ internal fun VibelyExplore(state: LiveState) {
     var requests by remember { mutableStateOf<List<org.example.tinder.api.UserResponse>>(emptyList()) }
     var requested by remember { mutableStateOf(setOf<String>()) }
     val exploreList = rememberLazyListState()
-    LaunchedEffect(state.api.isVibely) { if (state.api.isVibely) state.action { requests = state.api.friendRequests() } }
+    val target = state.noticeTarget?.takeIf { it.kind == "FRIEND" }?.targetId
+    DisposableEffect(Unit) {
+        onDispose { if (state.noticeTarget?.kind == "FRIEND") state.noticeTarget = null }
+    }
+    LaunchedEffect(state.api.isVibely, target) {
+        if (state.api.isVibely) state.action {
+            requests = state.api.friendRequests().sortedByDescending { it.uid == target }
+            if (target != null) exploreList.scrollToItem(0)
+        }
+    }
     LazyColumn(state = exploreList, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(t("De nouvelles têtes", "New faces"), style = MaterialTheme.typography.headlineMedium); Text(t("Qui partage tes délires ?", "Who’s into the same things?")) }
         if (requests.isNotEmpty()) item { Text(t("Demandes d’amitié", "Friend requests"), style = MaterialTheme.typography.titleLarge) }
@@ -242,6 +251,7 @@ internal fun VibelyExplore(state: LiveState) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(user.displayName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     VTextButton(enabled = !state.busy, onClick = { state.action { state.api.acceptFriend(user.uid)
+                        state.inbox.remove("FRIEND", user.uid)
                         requests = requests.filterNot { it.uid == user.uid }
                         state.conversations = state.api.conversations()
                         state.notice = if (en) "You can now chat with ${user.displayName}." else "Tu peux maintenant discuter avec ${user.displayName}." } }) { Text(t("Accepter", "Accept")) }
@@ -283,7 +293,19 @@ internal fun CirclesScreen(state: LiveState) {
     var description by remember { mutableStateOf("") }
     var draft by remember(selected?.id) { mutableStateOf("") }
     var invite by remember(selected?.id) { mutableStateOf("") }
-    LaunchedEffect(state.api.isVibely) { if (state.api.isVibely) state.action { circles = state.api.circles() } }
+    val target = state.noticeTarget?.takeIf { it.kind == "CIRCLE" }?.targetId
+    DisposableEffect(Unit) {
+        onDispose { if (state.noticeTarget?.kind == "CIRCLE") state.noticeTarget = null }
+    }
+    LaunchedEffect(state.api.isVibely, target) {
+        if (state.api.isVibely) state.action {
+            circles = state.api.circles().sortedByDescending { it.id == target }
+            if (target != null) {
+                selected = null
+                circleList.scrollToItem(0)
+            }
+        }
+    }
     LaunchedEffect(selected?.id) { circleList.scrollToItem(0) }
     LaunchedEffect(arrivingId) { if (arrivingId != null) circleList.scrollToItem(2) }
     LazyColumn(state = circleList, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -308,6 +330,7 @@ internal fun CirclesScreen(state: LiveState) {
                         }, style = MaterialTheme.typography.labelMedium)
                         if (circle.role == "INVITED") VTextButton(enabled = !state.busy, onClick = { state.action {
                             state.api.acceptCircle(circle.id)
+                            state.inbox.remove("CIRCLE", circle.id)
                             circles = circles.map { if (it.id == circle.id) it.copy(role = "MEMBER") else it }
                             joinedId = circle.id
                         } }) { Text(t("Accepter l’invitation", "Accept invitation")) }

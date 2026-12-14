@@ -114,6 +114,8 @@ private fun LiveShell(
     var menu by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
 
+    val inboxEnabled = state.api.isVibely && state.canParticipate
+    if (inboxEnabled) SyncInbox(state)
     if (help) HelpScreen(state) { help = false }
     if (state.showVerification && !state.canParticipate) {
         ModalBottomSheet(onDismissRequest = { state.showVerification = false },
@@ -187,12 +189,18 @@ private fun LiveShell(
                                         style = MaterialTheme.typography.titleLarge)
                                 }
                                 if (!wide) IconAction("Profile", t("Profil", "Profile"), { state.destination = Destination.Profile })
-                                IconAction("rewind", t("Actualiser", "Refresh"), { state.action { state.loadAccount() } })
+                                if (inboxEnabled) NotificationBell(state)
+                                if (wide || !inboxEnabled) IconAction("rewind", t("Actualiser", "Refresh"), { state.action { state.loadAccount() } })
                                 if (!wide) {
                                     Box {
                                         IconAction("more", "Options", { menu = true })
                                         DropdownMenu(menu, { menu = false }) {
                                             val toggleLanguage = LocalSwitchLanguage.current
+                                            if (inboxEnabled) DropdownMenuItem(
+                                                text = { Text(t("Actualiser", "Refresh")) },
+                                                enabled = !state.busy,
+                                                onClick = { menu = false; state.action { state.loadAccount() } }
+                                            )
                                             DropdownMenuItem(text = { Text(t("Aide", "Help")) },
                                                 onClick = { menu = false; help = true })
                                             DropdownMenuItem(text = { Text(t("English", "Français")) },
