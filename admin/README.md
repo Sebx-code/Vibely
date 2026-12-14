@@ -34,3 +34,7 @@ FIREBASE_WEB_API_KEY=cle_web_du_projet
 ```
 
 Pour un développement local, définissez aussi `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19399` si vous utilisez l’émulateur. Ktor continue à autoriser les vérificateurs via `STUDENT_REVIEWER_UIDS`. Redémarrez la console et reconnectez-vous après un changement de fournisseur. Le mode historique ouvre directement les vérifications d’âge des 18–35 ans.
+
+## Test local de modération
+
+Depuis la racine du dépôt, après installation des dépendances de la console, exécuter `python3 tests/vibely/console_moderation.py`. Arrêter auparavant toute autre instance de développement Next.js de ce dossier. Le test démarre Next.js sur une adresse de bouclage, soumet les vrais formulaires de connexion, suspension et levée de sanction, puis ferme ses services. Les réponses Auth et Ktor sont simulées. Les autorisations Ktor et SQL sont testées séparément par `bash tests/vibely/ktor.sh` et `bash tests/vibely/postgres.sh`.
