@@ -1,5 +1,7 @@
 # Vérification étudiante
 
+> **Archive Firebase.** Pour Vibely avec Supabase, voir [Lecture et participation](ARCHITECTURE.md#lecture-et-participation). Le fil général est désormais lisible avant vérification.
+
 Après la création du profil, l’application Android ou iOS propose une carte ou une attestation en JPEG ou PNG (5 Mio maximum). L’étudiant choisit la photo puis confirme l’envoi. En attente, il peut actualiser son statut, fermer sa session ou supprimer son compte. L’écran ouvert vérifie la décision toutes les 15 secondes. Le refus affiche le motif et permet un nouvel envoi. L’approbation ouvre le fil dans la même session, y compris après reconnexion.
 
 Le fil présente les publications texte les plus récentes (50 maximum, avec exclusion des comptes bloqués). Un étudiant vérifié peut publier jusqu’à 500 caractères. Les anciens comptes commencent le même parcours. Le badge historique du profil ne donne aucun droit sur le fil.

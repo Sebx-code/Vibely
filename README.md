@@ -1,8 +1,10 @@
 # Vibely
 
-**Your campus. Your people. Your vibe.**
+**Les bons plans dans le fil, les délires entre potes.**
 
-Réseau social étudiant pour Android et iOS, d’abord au Cameroun. Développement local uniquement. Le backend métier est en Kotlin/Ktor. La console Next.js est réservée à l’administration.
+Réseau social sur Android et iOS pour les 18–35 ans, d’abord au Cameroun. Aucune condition de scolarité. Développement local uniquement. Le backend métier est en Kotlin/Ktor. La console Next.js est réservée à l’administration.
+
+[Charte graphique v2, décisions de contraste et ressources](docs/CHARTE_V2.md)
 
 ## Lancer en local
 
@@ -34,14 +36,15 @@ python3 scripts/vibely.py admin
 
 Le script lit le statut CLI et limite les connexions au poste local. Il ne crée aucun fichier de secrets. L’API écoute sur 127.0.0.1:8082, Supabase sur 127.0.0.1:54321 et la console sur [127.0.0.1:3000](http://127.0.0.1:3000). Les codes de confirmation et de récupération sont dans [Mailpit local](http://127.0.0.1:54324). Après une modification des modèles de courriel, redémarrer les services avec `"$SUPABASE_CLI" stop --project-id vibely-local` puis la commande start ci-dessus.
 
-Démarrer un émulateur Android ou un simulateur iOS compatible, puis choisir la commande correspondante.
+Sur Android, lancer le Pixel virtuel et installer Vibely avec la commande suivante.
 
 ~~~sh
-./kotlin run -m androidApp
-./kotlin run -m iosApp
+./scripts/android-local.sh
 ~~~
 
-Le client utilise 10.0.2.2 sur émulateur Android et localhost sur simulateur iOS. Un téléphone physique nécessite une configuration réseau et TLS distincte. Aucune adresse de production n’est intégrée.
+Le lanceur réutilise `Pixel_6_API_35` ou le démarre à froid en rendu logiciel, sans charger de snapshot. Pour un autre AVD, indiquer son nom avec `VIBELY_AVD` (voir `emulator -list-avds`). Le client Android utilise `127.0.0.1` avec deux redirections `adb reverse` pour Ktor et Supabase. Après un redémarrage de l’émulateur, relancer `./scripts/android-local.sh --no-build` pour rétablir les ports et réinstaller le dernier APK compilé. Pour conserver la session ouverte, rétablir uniquement les ports avec `adb -s emulator-5554 reverse tcp:8082 tcp:8082` et `adb -s emulator-5554 reverse tcp:54321 tcp:54321` en adaptant le numéro de série à `adb devices`.
+
+Sur iOS, démarrer le simulateur et exécuter `./kotlin run -m iosApp`. Le simulateur utilise localhost. Aucune adresse de production n’est intégrée.
 
 ## Premier compte de revue
 
@@ -54,7 +57,9 @@ where lower(email)=lower('adresse-de-revue@example.test') and email_confirmed_at
 on conflict do nothing;
 ~~~
 
-Ouvrir la console, se connecter, vérifier le justificatif et décider. L’app vérifie à nouveau le statut d’une demande en attente toutes les quinze secondes.
+Le fil général, ses photos et ses commentaires sont accessibles dès la création du profil avec une date de naissance admissible (18 à 35 ans inclus, heure de Douala). Les lecteurs peuvent signaler une publication. Publier, commenter, liker, rencontrer des personnes, rejoindre des cercles et discuter nécessitent un âge vérifié. Les publications privées restent réservées aux membres vérifiés de chaque cercle. Les comptes suspendus restent bloqués.
+
+Depuis le profil ou en essayant de participer, envoyer une preuve fictive montrant une date de naissance. Dans la console, saisir la date lue sur le document pour approuver ou donner un motif de refus. [Règles de vérification et de confidentialité](docs/ARCHITECTURE.md#lecture-et-participation). L’app vérifie une demande en attente toutes les quinze secondes, même après le retour au fil. Sur une installation existante, appliquer les migrations de lecture et d’âge avec `"$SUPABASE_CLI" migration up` sur la pile locale, puis relancer Ktor et le client.
 
 ## Vérification
 

@@ -1,6 +1,6 @@
 # Architecture cible de Vibely
 
-Your campus. Your people. Your vibe.
+Les bons plans dans le fil, les délires entre potes.
 
 ~~~mermaid
 flowchart LR
@@ -37,6 +37,59 @@ Références consultées le 13 décembre 2026 • [KMP et compatibilité Xcode/A
 - Les objets de Storage sont privés, sans accès direct des clients. Ktor réencode JPEG/PNG de 5 Mio maximum en JPEG sans métadonnées, plafonné à 950 000 octets. L’accès aux preuves exige un dossier en attente et son identifiant de version. La décision et le journal sont atomiques. La suppression physique est asynchrone, avec une file en base. Les dossiers sans décision expirent après trente jours. L’upload Storage et la transaction SQL ne sont pas atomiques. La compensation couvre les erreurs remontées, pas un arrêt brutal entre les deux. Un rapprochement périodique restera nécessaire.
 - La console utilise des cookies HttpOnly alimentés par @supabase/ssr, des requêtes sans cache et des actions serveur. Le contrôle final appartient à Ktor. Un compte de revue ne peut pas approuver son propre dossier. Le nom de rôle n’est jamais extrait de métadonnées fournies par le client.
 
+## Lecture et participation
+
+Vibely s’adresse aux 18–35 ans, sans condition d’études. Le profil nécessite une date de naissance déclarée, privée et non modifiable depuis l’édition du profil. Ktor vérifie la date à la création. PostgreSQL recalcule les droits à chaque accès, du 18ᵉ anniversaire inclus au 36ᵉ exclu, à l’heure de Douala. Hors de cette tranche, le statut `OUT_OF_RANGE` ferme le fil et les interactions. Le compte peut toujours être supprimé.
+
+Le fil général est accessible à tout compte connecté ayant créé son profil dans cette tranche, sauf suspension. La lecture couvre les photos, les commentaires et la pagination. Les lecteurs peuvent signaler un post visible. Les blocages et le masquage par la modération restent prioritaires. La fonction RLS privée `private.can_see_post` applique les mêmes restrictions à la lecture directe des publications.
+
+La publication, les réactions et les commentaires nécessitent un statut vérifié. Le serveur contrôle aussi ce statut pour les rencontres, les échanges et les cercles. Un cercle exige en plus une adhésion acceptée, y compris pour ses photos et ses commentaires. La vérification se lance à la demande depuis le profil ou une action protégée.
+
+La migration conserve les anciennes demandes dans `private.verifications` avec le type `STUDENT`. Elles ne donnent plus de droit de participation et les suspensions restent effectives. Seules les demandes `AGE` sont visibles en revue. Les photos sont dans le compartiment privé `age-verifications`. Il faut masquer les données inutiles avant l’envoi. En développement, utiliser uniquement des justificatifs fictifs.
+
+L’équipe saisit la date lue sur la preuve. Pour une approbation, Ktor exige `verifiedBirthDate` au format AAAA-MM-JJ et la compare à la date du profil verrouillé. La date déclarée ne figure pas dans la file et le serveur ne conserve pas de deuxième copie de la date saisie. Un refus exige un motif. Le contrôle manuel ne garantit ni l’authenticité du document ni son appartenance à la personne. La lecture avant validation repose sur une déclaration.
+
+## Favoris, partage et contenu sensible
+
+La migration `20261213213219_community_features.sql` ajoute `image_alt` et `sensitive` à `public.posts` sans modifier le contenu existant. Les textes du fil et des cercles acceptent le booléen facultatif `sensitive`. L’envoi binaire d’une photo accepte `X-Post-Alt` encodé en UTF-8 puis en pourcentage, jusqu’à 300 caractères, et `X-Post-Sensitive` avec la valeur `true` ou `false`. Le serveur retourne `imageAlt`, `sensitive` et le booléen personnel `saved`.
+
+La clé composée de `private.saved_posts` rend l’ajout idempotent. Les clients Supabase ne disposent pas de droits directs sur cette table. Ktor utilise l’identité authentifiée, filtre les posts visibles du fil général et pagine par 20 du plus récent au plus ancien. Les deux mutations répondent 204. Un compte non vérifié reçoit 403. Un post inaccessible ou un curseur de favori absent renvoie 404.
+
+La messagerie transporte `vibely:post:<uuid>` comme texte. Seule une référence complète, sans paramètre ni chemin supplémentaire, ouvre une publication. Le lecteur appelle `GET /api/feed/{id}` avec sa propre session. Aucun texte, fichier, jeton ou lien de stockage n’est copié dans la discussion. Le marquage sensible est déclaratif et ne remplace ni les règles de visibilité ni la modération.
+
+## Centre de notifications
+
+Le bouton en forme de cloche est réservé aux membres actifs dont l’âge est vérifié. Le serveur lit l’identité depuis la session. Le client ne transmet aucun identifiant de destinataire.
+
+| Type | Événement visible | Destination |
+| --- | --- | --- |
+| `MESSAGE` | Dernier message reçu de la discussion, tant qu’il reste non lu | Discussion |
+| `FRIEND` | Demande d’amitié en attente | Demandes dans Explorer |
+| `CIRCLE` | Invitation en attente dont l’émetteur est encore habilité | Liste des cercles |
+| `COMMENT` | Commentaire d’une autre personne sur son propre post général | Post et commentaires |
+| `REACTION` | Réaction d’une autre personne sur son propre post général | Post et commentaires |
+
+La migration `20261213230711_notification_inbox.sql` ajoute les métadonnées des nouvelles invitations et réactions, une fonction de lecture privée et les marques de lecture par destinataire. Les anciennes invitations et réactions sans date fiable restent accessibles dans leurs écrans d’origine. Elles ne déclenchent aucune notification rétroactive.
+
+`GET /api/notifications` renvoie les 50 activités visibles les plus récentes. Chaque entrée contient `id`, `kind`, `targetId`, `actorName`, `createdAt` en millisecondes et `read`. Pour une invitation, `actorName` désigne le cercle. La requête exclut les contenus de cercles, les publications masquées, les actions personnelles et les comptes bloqués, inactifs ou sans vérification valide. Les textes des messages et commentaires sont absents. L’ouverture demande les données à la route d’origine, qui recontrôle les accès.
+
+`PUT /api/notifications/read` accepte un objet JSON avec une liste `ids` de 1 à 50 UUID distincts. Succès 204, lot invalide 400, authentification absente 401, participation interdite 403. Les identifiants tiers et les événements qui ne sont plus visibles sont ignorés. Une seconde lecture est sans effet. Les accusés de lecture de la messagerie restent indépendants. Le compteur et « Tout marquer comme lu » portent sur les entrées disponibles.
+
+### Alertes du téléphone
+
+La synchronisation s’effectue au premier plan, à l’ouverture du centre, au retour dans l’application puis toutes les 30 secondes, ou 90 secondes en économie de données ou après un échec. La première synchronisation établit une référence silencieuse. Les événements déjà vus, les messages de la conversation ouverte et les mises à jour consultées directement dans le centre ne déclenchent pas de bannière. Plusieurs nouveautés dans le même lot produisent au plus une alerte.
+
+L’option « Alertes sur ce téléphone » est désactivée initialement et mémorisée par compte sur l’appareil. Android utilise un canal silencieux et iOS utilise UserNotifications. L’alerte contient uniquement le type d’activité et une invitation générique à ouvrir Vibely. L’ouverture dirige vers le centre après authentification. La déconnexion vide la liste et retire l’alerte locale. Aucun jeton de notification ni secret de fournisseur n’est stocké dans Supabase.
+
+Les notifications à distance lorsque l’application est arrêtée restent hors de cette configuration locale. Elles demanderaient un canal de livraison externe et une gestion des jetons par appareil.
+
+### Contrôles sans appareil
+
+- `bash tests/vibely/postgres.sh` vérifie les permissions sur une base temporaire.
+- `bash tests/vibely/ktor.sh` vérifie les routes sur une autre base temporaire.
+- `./kotlin test -m shared -p jvm` contrôle les alertes, la déduplication, les erreurs API et les changements de session.
+- Avec la pile locale active, `python3 tests/vibely/local_stack.py` vérifie les cinq types d’activité et le blocage via HTTP avec deux comptes jetables. Indiquer le chemin du CLI Supabase via `SUPABASE_CLI` si nécessaire.
+
 ## Parcours vérifié
 
 ~~~mermaid
@@ -46,14 +99,16 @@ sequenceDiagram
     participant S as Auth, Storage et PostgreSQL
     participant N as Next.js
     M->>S: Connexion
-    M->>K: Profil et justificatif
+    M->>K: Créer le profil puis demander le fil
+    K-->>M: Publications visibles en lecture
+    M->>K: Envoyer un justificatif pour participer
     K->>S: Vérifier identité, réencoder et stocker, ouvrir dossier
     N->>K: Lire la file et le justificatif versionné
     K->>S: Contrôler le rôle et la version
-    N->>K: Décision
+    N->>K: Date du document ou motif de refus
     K->>S: Décision, journal et purge en transaction
     M->>K: Actualiser le statut
-    K-->>M: Refus motivé ou autorisation du fil
+    K-->>M: Refus motivé ou autorisation de participer
 ~~~
 
 ## Routes du nouveau serveur
@@ -63,9 +118,11 @@ sequenceDiagram
 | Démarrage | GET /health, GET /api/mobile-config (clé publique seule) |
 | Compte | POST /api/users, GET PUT DELETE /api/users/me, PUT /api/users/me/interests |
 | Photos | POST /api/users/me/photos/upload, PUT /api/users/me/photos/{id}/primary, DELETE /api/users/me/photos/{id}, GET /api/photos/{avatar ou post}/{id} |
-| Vérification | GET POST /api/student-verification, GET /api/admin/verifications, GET /api/admin/verifications/{uid}/proof/{version}, POST /api/admin/verifications/{uid}/decision |
+| Vérification | GET POST /api/age-verification, GET /api/admin/verifications, GET /api/admin/verifications/{uid}/proof/{version}, POST /api/admin/verifications/{uid}/decision |
 | Modération | GET /api/admin/{overview ou audit ou reports}, POST /api/admin/reports/{id}/resolve |
-| Fil | GET POST /api/feed, POST /api/feed/photo, GET POST /api/feed/{id}/comments, POST /api/feed/{id}/{reaction ou report} |
+| Fil | GET POST /api/feed, GET /api/feed/{id}, POST /api/feed/photo, GET POST /api/feed/{id}/comments, POST /api/feed/{id}/{reaction ou report} |
 | Exploration | GET /api/discovery, POST /api/help, POST /api/recommendations, GET /api/friends/requests, POST /api/friends/{uid}, POST /api/friends/{uid}/accept |
+| Notifications | GET /api/notifications, PUT /api/notifications/read |
+| Favoris privés | GET /api/feed/saved?before={id}, PUT DELETE /api/feed/{id}/saved |
 | Cercles | GET POST /api/circles, GET POST /api/circles/{id}/feed, POST /api/circles/{id}/invite/{uid}, POST /api/circles/{id}/accept |
 | Échanges | GET /api/conversations, GET POST /api/conversations/{id}/messages, PUT /api/conversations/{id}/messages/{mid}/read, POST /api/blocks, POST /api/reports, PUT /api/matches/{id}/unmatch (compatibilité de suppression du lien) |
