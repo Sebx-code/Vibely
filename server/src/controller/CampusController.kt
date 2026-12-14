@@ -25,15 +25,26 @@ private suspend fun ApplicationCall.done() = respond(HttpStatusCode.NoContent)
 
 internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
     val guide = org.example.tinder.server.service.HelpService("""
-        # Vérification étudiante
-        Envoyez une photo nette de votre justificatif étudiant. Après un refus, consultez le motif puis renvoyez une image lisible.
+        # Vérification de l’âge
+        Vibely est ouvert aux 18–35 ans. Tu peux lire le fil dès la création de ton profil. Pour participer, envoie une photo d’un justificatif officiel avec ta date de naissance visible. Masque les autres données. En cas de refus, consulte le motif avant de réessayer.
         # Cercles privés
-        Créez un cercle puis invitez des étudiants par leur nom. Seuls les membres qui ont accepté accèdent au fil privé.
+        Crée un cercle et invite tes potes. Seuls les membres qui ont accepté accèdent au fil privé.
         # Messages et amis
-        Envoyez une demande depuis Explorer. La discussion est disponible après acceptation. Bloquer une personne interrompt les échanges.
+        Envoie une demande depuis Explorer. La discussion est disponible après acceptation. Bloquer une personne interrompt les échanges.
         # Publications
-        Dans Créer, écrivez un texte ou ajoutez une photo. Le bouton Signaler transmet le contenu à la modération.
+        Dans Créer, écris un texte ou ajoute une photo. Le bouton Signaler transmet le contenu à la modération.
     """.trimIndent())
+    val guideEn = org.example.tinder.server.service.HelpService("""
+        # Age verification
+        Vibely is for people aged 18 to 35. You can read the feed right away. To participate, upload a photo of an official document showing your date of birth. Cover all other details.
+        # Private circles
+        Create a circle and invite your friends. Only members who accepted can read the private feed.
+        # Messages and friends
+        Send a friend request in Explore. You can chat after acceptance. Blocking someone ends the conversation.
+        # Posts and photos
+        In Create, write a post or add a photo. Report sends the post to the moderation team.
+    """.trimIndent())
+    fun ApplicationCall.english() = request.headers[HttpHeaders.AcceptLanguage]?.startsWith("en", ignoreCase = true) == true
     val writes = RequestWindow(75)
     suspend fun ApplicationCall.actor(): UUID {
         response.header(HttpHeaders.CacheControl,"private, no-store")
@@ -48,7 +59,12 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             call.actor()
             val question = call.receive<HelpRequest>().question.trim()
             require(question.length in 1..300)
-            call.respond(guide.answer(question))
+            val english = call.english()
+            val passages = (if (english) guideEn else guide).retrieve(question)
+            val summary = if (passages.isEmpty()) {
+                if (english) "Try asking about verification, circles or messages." else "Essaie une question sur la vérification, les cercles ou les messages."
+            } else if (english) "Here’s what I found." else "Voici ce que j’ai trouvé."
+            call.respond(HelpResponse(summary, false, passages.map { HelpSource(it.id, it.title, it.excerpt) }))
         }
         post("/recommendations") {
             val user = call.actor()
@@ -57,7 +73,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             require(query.length in 1..80)
             val page = service.explore(user,request.cursor?.let(UUID::fromString),query)
             call.respond(RecommendationResponse(page.profiles,
-                HelpResponse("Étudiants ayant indiqué le centre d’intérêt « $query ».",false,emptyList()),page.nextCursor))
+                HelpResponse(if (call.english()) "Profiles interested in “$query”." else "Profils qui partagent ton intérêt pour « $query ».",false,emptyList()),page.nextCursor))
         }
         delete("/users/me") { service.deleteAccount(call.actor()); call.done() }
         get("/users/me") { call.respond(service.me(call.actor())) }
@@ -76,8 +92,8 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             require(kind=="avatar" || kind=="post")
             call.respondBytes(service.photo(call.actor(),call.id(),kind=="avatar"),ContentType.Image.JPEG)
         }
-        get("/student-verification") { call.respond(service.verification(call.actor())) }
-        post("/student-verification") { call.respond(HttpStatusCode.Created,service.submit(call.actor(),call.image())) }
+        get("/age-verification") { call.respond(service.verification(call.actor())) }
+        post("/age-verification") { call.respond(HttpStatusCode.Created,service.submit(call.actor(),call.image())) }
         route("/admin") {
             get("/verifications") { call.respond(service.pending(call.actor())) }
             get("/verifications/{uid}/proof/{version}") {

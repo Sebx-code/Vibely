@@ -74,7 +74,7 @@ internal class LocalSupabase(
     }
 
     private fun storage(path: String): HttpRequest.Builder {
-        require(path.matches(Regex("(student-verifications|post-media|avatars)/[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg")))
+        require(path.matches(Regex("(age-verifications|student-verifications|post-media|avatars)/[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg")))
         return HttpRequest.newBuilder(URI("$origin/storage/v1/object/$path")).header("apikey",storageKey)
             .apply { if (!storageKey.startsWith("sb_secret_")) header("Authorization","Bearer $storageKey") }
     }

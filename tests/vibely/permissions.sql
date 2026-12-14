@@ -1,9 +1,21 @@
 begin;
 insert into auth.users(id) select ('00000000-0000-4000-8000-00000000000'||i)::uuid from generate_series(1,4) i;
 insert into private.profiles(id,name,birth_date) select id,'Test','2000-01-01' from auth.users where id::text like '00000000-0000-4000-8000-00000000000_';
-insert into private.student_verifications(user_id,status) select id,'VERIFIED' from private.profiles where name='Test' and right(id::text,1)<>'4';
+do $$
+declare today date := (now() at time zone 'Africa/Douala')::date;
+begin
+ assert private.age_eligible((today - interval '18 years')::date);
+ assert not private.age_eligible((today - interval '18 years')::date+1);
+ assert private.age_eligible((today - interval '36 years')::date+1);
+ assert not private.age_eligible((today - interval '36 years')::date);
+end $$;
+insert into private.verifications(user_id,status,kind,submitted_at)
+ values('00000000-0000-4000-8000-000000000004','VERIFIED','STUDENT',now()-interval '1 day');
+do $$begin assert private.age_state('00000000-0000-4000-8000-000000000004')='UNVERIFIED'; end$$;
+insert into private.verifications(user_id,status,kind,expires_at) select id,'VERIFIED','AGE',now()+interval '1 year' from private.profiles where name='Test' and right(id::text,1)<>'4';
 insert into private.circles(id,name) values('11111111-1111-4111-8111-111111111111','Album');
-insert into private.circle_members select '11111111-1111-4111-8111-111111111111',id,case right(id::text,1) when '1' then 'OWNER' when '2' then 'MEMBER' else 'INVITED' end from private.profiles where name='Test';
+insert into private.circle_members(circle_id,user_id,role)
+ select '11111111-1111-4111-8111-111111111111',id,case right(id::text,1) when '1' then 'OWNER' when '2' then 'MEMBER' else 'INVITED' end from private.profiles where name='Test';
 insert into public.posts(author_id,body,circle_id) values('00000000-0000-4000-8000-000000000001','secret','11111111-1111-4111-8111-111111111111');
 insert into public.posts(author_id,body) values('00000000-0000-4000-8000-000000000001','campus');
 insert into private.connections(id,sender,recipient,accepted_at) values('11111111-1111-4111-8111-111111111112','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',now());
@@ -23,8 +35,38 @@ do $$begin
  assert (select count(*)=0 from public.messages);
 end$$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000004';
+do $$begin
+ assert (select count(*)=1 and bool_and(circle_id is null) from public.posts);
+ assert not has_table_privilege('authenticated','public.posts','insert');
+end$$;
+reset role;
+update private.circle_members set role='MEMBER' where user_id='00000000-0000-4000-8000-000000000004';
+set local role authenticated;
+do $$begin assert (select count(*)=1 from public.posts); end$$;
+reset role;
+update private.profiles set birth_date='1970-01-01' where id='00000000-0000-4000-8000-000000000004';
+set local role authenticated;
 do $$begin assert (select count(*)=0 from public.posts); end$$;
 reset role;
+update private.profiles set birth_date='2000-01-01' where id='00000000-0000-4000-8000-000000000004';
+insert into private.verifications(user_id,status,kind) values('00000000-0000-4000-8000-000000000004','SUSPENDED','STUDENT');
+set local role authenticated;
+do $$begin assert (select count(*)=0 from public.posts); end$$;
+reset role;
+-- Ageing out takes priority even over a still-approved record and an existing chat.
+update private.profiles set birth_date=((now() at time zone 'Africa/Douala')::date - interval '36 years')::date
+ where id='00000000-0000-4000-8000-000000000002';
+do $$begin assert private.age_state('00000000-0000-4000-8000-000000000002')='OUT_OF_RANGE'; end$$;
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+do $$begin
+ assert (select count(*)=0 from public.posts);
+ assert (select count(*)=0 from public.messages);
+end$$;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+do $$begin assert (select count(*)=0 from public.messages); end$$;
+reset role;
+update private.profiles set birth_date='2000-01-01' where id='00000000-0000-4000-8000-000000000002';
 insert into private.blocked_users values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002');
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';

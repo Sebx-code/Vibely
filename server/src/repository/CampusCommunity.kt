@@ -68,7 +68,7 @@ internal fun CampusQueries.conversations() = rows("""
     left join private.photos ph on ph.user_id=p.id and ph.primary_photo
     left join lateral (select content,sent_at from public.messages where conversation_id=c.id order by sent_at desc,id desc limit 1) last_message on true
     where ? in(sender,recipient) and accepted_at is not null and private.connected(sender,recipient)
-    and private.student_state(p.id)='VERIFIED' order by coalesce(last_message.sent_at,c.accepted_at) desc limit 80
+    and private.age_state(p.id)='VERIFIED' order by coalesce(last_message.sent_at,c.accepted_at) desc limit 80
 """,uid,uid) {
     ConversationResponse(getString(1),getString(1),ConversationUserSummary(getString(2),getString(3),
         getString(6)?.let { "/api/photos/avatar/$it" }),getString(4),getTimestamp(5)?.toInstant()?.toString())
@@ -88,9 +88,9 @@ internal fun CampusQueries.read(id: UUID,message: UUID) =
     write("update public.messages set read_at=coalesce(read_at,now()) where conversation_id=? and id=? and sender_id<>?",id,message,uid)
 
 internal fun CampusQueries.overview() = rows("""select
-    (select count(*) from private.profiles),(select count(*) from private.profiles where private.student_state(id)='VERIFIED'),
+    (select count(*) from private.profiles),(select count(*) from private.profiles where private.age_state(id)='VERIFIED'),
     (select count(*) from public.posts where not hidden),(select count(*) from private.circles),
-    (select count(*) from private.student_verifications where status='PENDING'),(select count(*) from private.reports where resolved_at is null)
+    (select count(*) from private.verifications where kind='AGE' and status='PENDING' and private.age_state(user_id)='PENDING'),(select count(*) from private.reports where resolved_at is null)
 """) { listOf("profiles","verified","posts","circles","pending","reports").mapIndexed { i,k -> k to getInt(i+1) }.toMap() }.single()
 internal fun CampusQueries.audit() = rows("select action,subject,created_at from private.audit_logs order by created_at desc limit 100") {
     mapOf("action" to getString(1),"subject" to getString(2),"createdAt" to getTimestamp(3).toInstant().toString())

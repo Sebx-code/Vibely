@@ -8,7 +8,11 @@ import java.sql.DriverManager
 import java.util.UUID
 import kotlin.test.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
+import org.example.tinder.api.CircleDto
+import org.example.tinder.api.CommunityPost
+import org.example.tinder.api.MessageResponse
 import org.example.tinder.server.repository.CampusDatabase
 import org.example.tinder.server.integration.supabase.CampusGateway
 import org.example.tinder.server.campusModule
@@ -23,8 +27,9 @@ class CampusIntegrationTest {
         val alice = UUID.fromString("a1000000-0000-4000-8000-000000000001")
         val bob = UUID.fromString("a1000000-0000-4000-8000-000000000002")
         val reviewer = UUID.fromString("a1000000-0000-4000-8000-000000000003")
+        val reader = UUID.fromString("a1000000-0000-4000-8000-000000000004")
         DriverManager.getConnection(url, "postgres", password).use { db ->
-            db.createStatement().use { it.executeUpdate("insert into auth.users(id) values ('$alice'),('$bob'),('$reviewer')") }
+            db.createStatement().use { it.executeUpdate("insert into auth.users(id) values ('$alice'),('$bob'),('$reviewer'),('$reader')") }
             db.createStatement().use { it.executeUpdate("insert into private.reviewers(user_id) values ('$reviewer')") }
         }
         val database = CampusDatabase(requireNotNull(url), "postgres", requireNotNull(password))
@@ -45,27 +50,47 @@ class CampusIntegrationTest {
                     return response
                 }
 
+                val today = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Douala"))
+                for (date in listOf(today.minusYears(18).plusDays(1),today.minusYears(36))) {
+                    assertEquals(400, request(HttpMethod.Post, "/api/users", alice,
+                        """{"displayName":"Alice Example","birthDate":"$date"}""").status.value)
+                }
                 ok(HttpMethod.Post, "/api/users", alice, """{"displayName":"Alice Example","birthDate":"2000-01-02"}""")
                 ok(HttpMethod.Post, "/api/users", bob, """{"displayName":"Bob Example","birthDate":"2000-02-03"}""")
-                assertEquals(HttpStatusCode.Forbidden, request(HttpMethod.Get, "/api/feed", alice).status)
+                assertEquals(HttpStatusCode.Forbidden, request(HttpMethod.Get, "/api/feed", reader).status)
+                ok(HttpMethod.Post, "/api/users", reader, """{"displayName":"Reader","birthDate":"2000-02-03"}""")
+                ok(HttpMethod.Get, "/api/feed", alice)
+                assertEquals(403, request(HttpMethod.Post, "/api/feed", reader, """{"text":"Test"}""").status.value)
 
                 val jpeg = java.io.ByteArrayOutputStream().also {
                     javax.imageio.ImageIO.write(java.awt.image.BufferedImage(16,16,1),"jpg",it)
                 }.toByteArray()
                 suspend fun submit(uid: UUID): String {
-                    ok(HttpMethod.Post,"/api/student-verification",uid,jpeg,ContentType.Image.JPEG)
+                    ok(HttpMethod.Post,"/api/age-verification",uid,jpeg,ContentType.Image.JPEG)
                     val pending = ok(HttpMethod.Get,"/api/admin/verifications",reviewer).bodyAsText()
                     return Json.parseToJsonElement(pending).jsonArray.single { it.jsonObject["uid"]?.jsonPrimitive?.content==uid.toString() }
                         .jsonObject.getValue("submissionId").jsonPrimitive.content
                 }
                 assertEquals(403,request(HttpMethod.Get,"/api/admin/verifications",alice).status.value)
+                val help = client.post("/api/help") {
+                    header(HttpHeaders.Authorization, "Bearer $alice")
+                    header(HttpHeaders.AcceptLanguage, "en")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"question":"age verification"}""")
+                }
+                assertContains(help.bodyAsText(), "18 to 35")
                 val old = submit(alice)
+                ok(HttpMethod.Get, "/api/feed", alice)
                 ok(HttpMethod.Post,"/api/admin/verifications/$alice/decision",reviewer,
                     """{"submissionId":"$old","approve":false,"reason":"Flou"}""")
+                ok(HttpMethod.Get, "/api/feed", alice)
                 for (person in listOf(alice,bob)) {
                     val id = submit(person)
                     val path = "/api/admin/verifications/$person/decision"
-                    val body = """{"submissionId":"$id","approve":true}"""
+                    assertEquals(400,request(HttpMethod.Post,path,reviewer,
+                        """{"submissionId":"$id","approve":true,"verifiedBirthDate":"2001-01-02"}""").status.value)
+                    val birth = if (person == alice) "2000-01-02" else "2000-02-03"
+                    val body = """{"submissionId":"$id","approve":true,"verifiedBirthDate":"$birth"}"""
                     ok(HttpMethod.Post,path,reviewer,body)
                     assertEquals(409,request(HttpMethod.Post,path,reviewer,body).status.value)
                 }
@@ -75,6 +100,10 @@ class CampusIntegrationTest {
                     .jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content
                 ok(HttpMethod.Post,"/api/feed/$postId/reaction",bob)
                 ok(HttpMethod.Post,"/api/feed/$postId/comments",bob,"""{"text":"Merci"}""")
+                assertContains(ok(HttpMethod.Get,"/api/feed",reader).bodyAsText(),"Bienvenue")
+                assertContains(ok(HttpMethod.Get,"/api/feed/$postId/comments",reader).bodyAsText(),"Merci")
+                assertEquals(403,request(HttpMethod.Post,"/api/feed/$postId/reaction",reader).status.value)
+                assertEquals(403,request(HttpMethod.Post,"/api/feed/$postId/comments",reader,"""{"text":"Test"}""").status.value)
                 assertContains(ok(HttpMethod.Get,"/api/feed/$postId/comments",alice).bodyAsText(),"Merci")
                 ok(HttpMethod.Post,"/api/feed/$postId/report",bob,"""{"text":"Spam"}""")
                 val reportId=Json.parseToJsonElement(ok(HttpMethod.Get,"/api/admin/reports",reviewer).bodyAsText())
@@ -91,7 +120,7 @@ class CampusIntegrationTest {
                 assertTrue(request(HttpMethod.Get, "/api/circles/$circleId/feed", bob).status.value !in 200..299,
                     "Non-member must not read circle feed")
                 assertTrue(request(HttpMethod.Get, "/api/circles/$circleId/feed", reviewer).status.value !in 200..299,
-                    "Uninvited student must not read circle feed")
+                    "Uninvited member must not read circle feed")
                 ok(HttpMethod.Post, "/api/circles/$circleId/invite/$bob", alice)
                 assertTrue(request(HttpMethod.Get, "/api/circles/$circleId/feed", bob).status.value !in 200..299,
                     "Invitee must not read circle feed before accepting")
