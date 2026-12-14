@@ -12,6 +12,30 @@ import kotlin.test.*
 class TinderApiTest {
     private val auth="""{"localId":"user-a","idToken":"token-1","refreshToken":"refresh-1","expiresIn":"3600"}"""
     private fun jsonHeaders()=headersOf(HttpHeaders.ContentType,"application/json")
+    @Test fun campusSignupUsesSameTransportForKtorAndSupabase() = runBlocking {
+        val requests = mutableListOf<String>()
+        val http = HttpClient(MockEngine { request ->
+            val url = request.url
+            assertEquals("127.0.0.1", url.host)
+            requests += "${url.port}${url.encodedPath}"
+            when (url.port) {
+                8082 -> respond("""{"publishableKey":"local-public-key"}""", headers = jsonHeaders())
+                54321 -> {
+                    assertEquals(HttpMethod.Post, request.method)
+                    assertEquals("local-public-key", request.headers["apikey"])
+                    respond("""{"code":400,"msg":"Invalid email"}""", HttpStatusCode.BadRequest, jsonHeaders())
+                }
+                else -> error("Unexpected port")
+            }
+        })
+        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
+        try {
+            assertFailsWith<ApiFailure> { api.signIn("student@example.test", "fake-password", create = true) }
+            assertEquals(listOf("8082/api/mobile-config", "54321/auth/v1/signup"), requests)
+            assertNull(api.session)
+        } finally { api.close() }
+    }
+
     @Test fun signInAndDiscoveryUseSeparateAuthAndSharedContracts()= runBlocking {
         val requests=mutableListOf<String>()
         val engine=MockEngine {request->

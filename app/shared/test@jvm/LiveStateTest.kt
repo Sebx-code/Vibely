@@ -10,6 +10,26 @@ import org.example.tinder.live.*
 import kotlin.test.*
 
 class LiveStateTest {
+    @Test fun failedBootstrapDoesNotBlameInternetOrSendCredentials() = runBlocking {
+        val requests = mutableListOf<String>()
+        val http = HttpClient(MockEngine { request ->
+            requests += request.url.encodedPath
+            assertEquals(HttpMethod.Get, request.method)
+            assertNull(request.headers[HttpHeaders.Authorization])
+            respond("{}", headers = headers)
+        })
+        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
+        try {
+            val state = LiveState(api, this)
+            state.login("student@example.test", "fake-password", create = true)
+            kotlinx.coroutines.withTimeout(5000) { while (state.busy) kotlinx.coroutines.yield() }
+            assertEquals(listOf("/api/mobile-config"), requests)
+            assertFalse(state.authenticated)
+            assertFalse(state.waitingForConfirmation)
+            assertEquals("Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.", state.error)
+        } finally { api.close() }
+    }
+
     private val auth="""{"localId":"me","idToken":"t","refreshToken":"r","expiresIn":"3600"}"""
     private val headers=headersOf(HttpHeaders.ContentType,"application/json")
     @Test fun signOutClearsSessionAndReturnsToDiscoveryOnNextLogin() = runBlocking {

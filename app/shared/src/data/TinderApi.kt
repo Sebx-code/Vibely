@@ -16,6 +16,7 @@ import kotlin.time.Clock
 
 expect fun platformApiUrl(): String
 expect fun platformAuthEmulatorUrl(): String?
+internal expect fun HttpClientConfig<*>.configureLocalRouting()
 
 data class ConnectionConfig(val apiUrl: String, val firebaseApiKey: String, val authEmulatorUrl: String? = platformAuthEmulatorUrl(), val useVibely: Boolean = false) {
     fun validate() {
@@ -45,13 +46,16 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     init { config.validate() }
     companion object {
         fun createHttpClient() = HttpClient {
+            configureLocalRouting()
             expectSuccess = false
             followRedirects = false
             install(HttpTimeout) { requestTimeoutMillis = 20000; connectTimeoutMillis = 10000 }
         }
     }
+    var english = false
+    internal fun copy(fr: String, en: String) = if (english) en else fr
     val isVibely get() = config.useVibely
-    private val campus = if (isVibely) CampusSession(config.apiUrl, http) else null
+    private val campus = if (isVibely) CampusSession(config.apiUrl, http) { english } else null
     suspend fun watchMessages(id: String, refresh: suspend () -> Unit) {
         campus?.watchMessages(id, refresh)
     }

@@ -14,16 +14,24 @@ import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.*
 
 /** Only the local gateway public key is provisioned. Never persist tokens in plaintext. */
-internal class CampusSession(private val origin: String, private val http: HttpClient) {
+internal class CampusSession(private val origin: String, private val http: HttpClient, private val english: () -> Boolean = { false }) {
+    private fun copy(fr: String, en: String) = if (english()) en else fr
     private var sdk: SupabaseClient? = null
     private suspend fun client(): SupabaseClient {
         sdk?.let { return it }
         val host = Url(origin).host
         require(host in setOf("localhost","10.0.2.2","127.0.0.1"))
         val config = http.get(origin.trimEnd('/') + "/api/mobile-config")
-        if (config.status != HttpStatusCode.OK) throw ApiFailure(503, "Service étudiant indisponible.")
-        val key = Json.parseToJsonElement(config.bodyAsText()).jsonObject.getValue("publishableKey").jsonPrimitive.content
-        return createSupabaseClient("http://$host:54321", key) {
+        val unavailable = copy("Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.", "Sign-in is temporarily unavailable. Try again shortly.")
+        if (config.status != HttpStatusCode.OK) throw ApiFailure(503, unavailable)
+        val body = config.bodyAsText()
+        val key = try {
+            (Json.parseToJsonElement(body) as? JsonObject)?.get("publishableKey") as? JsonPrimitive
+        } catch (_: IllegalArgumentException) { null }
+        if (key == null || !key.isString || key.content.isBlank()) throw ApiFailure(503, unavailable)
+        return createSupabaseClient("http://$host:54321", key.content) {
+            // Share the API transport so Auth and Realtime follow the same local proxy rules.
+            httpEngine = http.engine
             install(Auth) {
                 autoSaveToStorage = false
                 autoLoadFromStorage = false
@@ -34,7 +42,7 @@ internal class CampusSession(private val origin: String, private val http: HttpC
     }
 
     private fun snapshot(client: SupabaseClient): AuthSession {
-        val session = client.auth.currentSessionOrNull() ?: throw ApiFailure(401,"Confirmez votre adresse e-mail puis connectez-vous.")
+        val session = client.auth.currentSessionOrNull() ?: throw ApiFailure(401,copy("Confirmez votre adresse e-mail puis connectez-vous.", "Confirm your email and sign in."))
         return AuthSession(requireNotNull(session.user).id, session.accessToken, session.refreshToken, session.expiresAt.epochSeconds)
     }
 
@@ -44,9 +52,9 @@ internal class CampusSession(private val origin: String, private val http: HttpC
             if (create) client.auth.signUpWith(Email) { email = address; password = secret }
             else client.auth.signInWith(Email) { email = address; password = secret }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { throw ApiFailure(400, "Connexion impossible. Vérifiez votre adresse, le mot de passe et la confirmation de votre e-mail.") }
+        catch (_: Exception) { throw ApiFailure(400, copy("Connexion impossible. Vérifiez votre adresse, le mot de passe et la confirmation de votre e-mail.", "Check your email and password, and make sure you’ve confirmed your address.")) }
         if (create && client.auth.currentSessionOrNull()==null)
-            throw ApiFailure(401,"Saisissez le code envoyé à votre adresse e-mail.","confirmation")
+            throw ApiFailure(401,copy("Saisissez le code envoyé à votre adresse e-mail.", "Enter the code sent to your email."),"confirmation")
         return snapshot(client)
     }
 
@@ -57,14 +65,14 @@ internal class CampusSession(private val origin: String, private val http: HttpC
             auth.verifyEmailOtp(purpose, address, code)
             if (newPassword!=null) auth.updateUser { password = newPassword }
         } catch(e: CancellationException) { throw e }
-        catch (_: Exception) { throw ApiFailure(400,"Le code est invalide ou expiré, ou le mot de passe a été refusé.") }
+        catch (_: Exception) { throw ApiFailure(400,copy("Le code est invalide ou expiré, ou le mot de passe a été refusé.", "The code is invalid or expired, or your password was rejected.")) }
         finally { dispose(true) }
     }
 
     suspend fun recover(address: String) = client().auth.resetPasswordForEmail(address)
 
     suspend fun refresh(): AuthSession {
-        val client = sdk ?: throw ApiFailure(401,"Reconnectez-vous.")
+        val client = sdk ?: throw ApiFailure(401,copy("Reconnectez-vous.", "Sign in again."))
         client.auth.refreshCurrentSession()
         return snapshot(client)
     }
