@@ -19,19 +19,24 @@ export function LoginForm() {
   </form>
 }
 
-export function ReviewForm({ uid, submissionId }: { uid: string; submissionId: string }) {
+export function ReviewForm({ uid, submissionId, ageReview }: { uid: string; submissionId: string; ageReview: boolean }) {
   const [error, submit, pending] = useActionState(decide, '')
   return <form className="grid gap-4" action={submit}>
     <input type="hidden" name="uid" value={uid} />
     <input type="hidden" name="submissionId" value={submissionId} />
+    {ageReview && <label className="grid gap-2 text-sm font-bold">
+      Date de naissance lue sur le document
+      <input className="field" name="verifiedBirthDate" type="date" autoComplete="off" required />
+      <span className="muted text-sm font-normal">La date doit correspondre au profil. Si elle est illisible, demandez une nouvelle preuve.</span>
+    </label>}
     <label className="grid gap-2 text-sm font-bold">
       Motif à transmettre en cas de refus
       <textarea className="field resize-y" name="reason" maxLength={240} rows={3} />
     </label>
     {error && <p className="feedback error" role="alert">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button className="button primary" name="decision" value="approve" disabled={pending}>Valider le statut</button>
-      <button className="button" name="decision" value="reject" disabled={pending}>Demander une nouvelle preuve</button>
+      <button className="button primary" name="decision" value="approve" disabled={pending}>{ageReview ? 'Valider l’âge' : 'Valider le statut'}</button>
+      <button className="button" name="decision" value="reject" formNoValidate disabled={pending}>Demander une nouvelle preuve</button>
     </div>
   </form>
 }

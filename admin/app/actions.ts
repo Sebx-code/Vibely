@@ -50,12 +50,19 @@ export async function decide(_previous: string, form: FormData) {
       typeof submissionId !== 'string' || !validIdentifier(submissionId, 64) || reason.length > 240) {
     return 'Demande invalide.'
   }
-  if (choice === 'reject' && !reason) return 'Indiquez à l’étudiant ce qu’il doit corriger.'
+  if (choice === 'reject' && !reason) return 'Précisez le motif du refus.'
 
+  const ageApproval = choice === 'approve' && !isLegacyBackend()
+  const date = form.get('verifiedBirthDate')
+  if (ageApproval && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+    return 'Saisissez la date de naissance du justificatif.'
+  }
   const result = await submit(`/verifications/${encodeURIComponent(uid)}/decision`, {
-    submissionId, approve: choice === 'approve', reason,
+    submissionId, approve: choice === 'approve', reason: choice === 'reject' ? reason : '',
+    ...(ageApproval ? { verifiedBirthDate: date } : {}),
   })
   if (result.status === 401) return 'Session expirée. Reconnectez-vous.'
+  if (result.status === 400 && ageApproval) return 'La date ne correspond pas au profil. Vérifiez la saisie ou refusez la demande.'
   if (result.status === 403) return 'Vous ne pouvez pas examiner cette demande.'
   if (result.status === 409 || result.status === 404) return 'Cette demande a changé. Actualisez la liste.'
   if (!result.ok) return 'La décision n’a pas pu être enregistrée.'

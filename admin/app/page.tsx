@@ -15,7 +15,7 @@ type Overview = Record<'profiles' | 'verified' | 'posts' | 'circles' | 'pending'
 
 const navigation = {
   overview: 'Tableau de bord',
-  verifications: 'Vérifications étudiantes',
+  verifications: 'Vérification de l’âge',
   reports: 'Signalements',
   audit: 'Historique administratif',
 } as const
@@ -23,7 +23,7 @@ type View = keyof typeof navigation
 
 const metrics: { key: keyof Overview; label: string; href?: string }[] = [
   { key: 'profiles', label: 'Profils' },
-  { key: 'verified', label: 'Profils vérifiés' },
+  { key: 'verified', label: 'Âges vérifiés' },
   { key: 'pending', label: 'Vérifications en attente', href: '/?view=verifications' },
   { key: 'posts', label: 'Publications' },
   { key: 'circles', label: 'Cercles' },
@@ -45,8 +45,8 @@ function dateLabel(value: number | string) {
 
 function Wordmark() {
   return <div className="flex items-center gap-3">
-    <span className="wordmark-mark" aria-hidden="true">V</span>
-    <div><p className="wordmark">Vibely</p><p className="muted text-xs font-semibold">Administration</p></div>
+    <svg className="wordmark-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="7" fill="#6C4CF1"/><path d="M5.5 7H9L12 14L15 7H18.5L13.5 18H10.5Z" fill="white"/><circle cx="20" cy="4" r="2.6" fill="#C5F36B"/></svg>
+    <div><p className="wordmark">vibely</p><p className="muted text-sm font-semibold">Administration</p></div>
   </div>
 }
 
@@ -76,7 +76,7 @@ function OverviewSection({ overview }: { overview: Overview }) {
 function VerificationSection({ requests, params }: { requests: ReviewItem[]; params: SearchParams }) {
   const selected = requests.find(item => item.submissionId === params.request)
   return <>
-    {params.decision === 'approved' && <p className="feedback success" role="status">Statut validé.</p>}
+    {params.decision === 'approved' && <p className="feedback success" role="status">Vérification validée.</p>}
     {params.decision === 'rejected' && <p className="feedback success" role="status">Nouvelle preuve demandée. Le motif est disponible dans l’application.</p>}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,1.65fr)]">
       <section className="panel overflow-hidden">
@@ -91,7 +91,7 @@ function VerificationSection({ requests, params }: { requests: ReviewItem[]; par
               prefetch={false}
             >
               <span className="font-bold">{item.displayName}</span>
-              <span className="muted text-xs">{dateLabel(item.submittedAt)}</span>
+              <span className="muted text-sm">{dateLabel(item.submittedAt)}</span>
             </Link>
           </li>)}
         </ul>
@@ -100,14 +100,14 @@ function VerificationSection({ requests, params }: { requests: ReviewItem[]; par
       {selected && <section className="panel grid gap-4 p-5 sm:p-6" key={selected.submissionId}>
         <div className="grid gap-1">
           <h2>{selected.displayName}</h2>
-          <p className="muted text-sm">Vérifiez l’établissement et l’année de validité sur le justificatif.</p>
+          <p className="muted text-sm">{isLegacyBackend() ? 'Examinez le justificatif.' : 'Vérifiez la date de naissance sur le document. Seuls les 18–35 ans peuvent participer. Ne recopiez aucune donnée personnelle dans le motif.'}</p>
         </div>
         {/* A direct same-origin request keeps the protected JPEG out of Next's image cache. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="w-full rounded-xl border border-line bg-canvas"
           src={'/proofs/' + encodeURIComponent(selected.uid) + '/' + encodeURIComponent(selected.submissionId)}
-          alt="Justificatif étudiant à examiner" />
-        <ReviewForm uid={selected.uid} submissionId={selected.submissionId} />
+          alt="Justificatif privé à examiner" />
+        <ReviewForm key={selected.submissionId} ageReview={!isLegacyBackend()} uid={selected.uid} submissionId={selected.submissionId} />
       </section>}
       {params.request && !selected && <p className="panel muted p-5">Cette demande ne figure plus dans la liste.</p>}
     </div>
@@ -123,7 +123,7 @@ function ReportsSection({ reports, resolved }: { reports: Report[]; resolved: bo
         {reports.map(report => <li className="grid gap-4 p-5 sm:p-6" key={report.id}>
           <div className="grid gap-2">
             <h2 className="wrap-anywhere">{report.subject}</h2>
-            <time className="muted text-xs" dateTime={report.createdAt}>{dateLabel(report.createdAt)}</time>
+            <time className="muted text-sm" dateTime={report.createdAt}>{dateLabel(report.createdAt)}</time>
             <p className="wrap-anywhere whitespace-pre-wrap">{report.reason}</p>
           </div>
           <ReportForm id={report.id} />

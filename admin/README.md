@@ -1,6 +1,6 @@
 # Console d’administration Vibely
 
-La console présente le tableau de bord, les vérifications étudiantes, les signalements de publications et l’historique administratif. Ktor vérifie le jeton et les droits du compte pour chaque lecture et chaque décision. Les justificatifs sont servis via la console avec la session de l’administrateur et des en-têtes qui interdisent leur mise en cache.
+La console présente le tableau de bord, les vérifications d’âge des 18–35 ans, les signalements de publications et l’historique administratif. Ktor vérifie le jeton et les droits du compte pour chaque lecture et chaque décision. Les justificatifs sont servis via la console avec la session de l’administrateur et des en-têtes qui interdisent leur mise en cache.
 
 ## Développement avec Supabase
 
@@ -21,7 +21,7 @@ npm run build
 npm run dev
 ```
 
-Ouvrez `http://localhost:3000` et connectez-vous avec une adresse e-mail et un mot de passe. Pour vérifier le contrôle d’accès, essayez également avec un compte sans habilitation et ouvrez l’URL d’un justificatif sans session. Les vérifications conservent les liens `/?request=…`.
+Ouvrez `http://localhost:3000` et connectez-vous avec une adresse e-mail et un mot de passe. Pour valider un âge, saisir la date de naissance lue sur le justificatif fictif. Le serveur compare cette date à celle du profil. En cas de refus, ne pas inscrire de données personnelles dans le motif. Pour vérifier le contrôle d’accès, essayez également avec un compte sans habilitation et ouvrez l’URL d’un justificatif sans session. Les vérifications conservent les liens `/?request=…`.
 
 ## Backend Firebase historique
 
@@ -33,4 +33,4 @@ KTOR_API_URL=http://127.0.0.1:8082
 FIREBASE_WEB_API_KEY=cle_web_du_projet
 ```
 
-Pour un développement local, définissez aussi `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19399` si vous utilisez l’émulateur. Ktor continue à autoriser les vérificateurs via `STUDENT_REVIEWER_UIDS`. Redémarrez la console et reconnectez-vous après un changement de fournisseur. Le mode historique ouvre directement les vérifications étudiantes.
+Pour un développement local, définissez aussi `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19399` si vous utilisez l’émulateur. Ktor continue à autoriser les vérificateurs via `STUDENT_REVIEWER_UIDS`. Redémarrez la console et reconnectez-vous après un changement de fournisseur. Le mode historique ouvre directement les vérifications d’âge des 18–35 ans.
