@@ -22,6 +22,165 @@ class CampusIntegrationTest {
     private val url = System.getenv("VIBELY_TEST_DB_URL")
     private val password = System.getenv("VIBELY_TEST_DB_PASSWORD")
 
+    @Test fun savedPostsArePrivateAndSharedLinksRecheckPublicVisibility() {
+        assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
+        val author = UUID.randomUUID()
+        val viewer = UUID.randomUUID()
+        val reader = UUID.randomUUID()
+        val accounts = listOf(author, viewer, reader).joinToString(",") { "'$it'" }
+        DriverManager.getConnection(url, "postgres", password).use { db ->
+            db.createStatement().use { sql ->
+                sql.executeUpdate("insert into auth.users(id) select unnest(array[$accounts]::uuid[])")
+                sql.executeUpdate("""
+                    insert into private.profiles(id,name,birth_date)
+                    select id,'Test member','2000-01-01' from auth.users where id in ($accounts)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    insert into private.verifications(user_id,status,kind,expires_at)
+                    values ('$author','VERIFIED','AGE',now()+interval '1 year'),
+                           ('$viewer','VERIFIED','AGE',now()+interval '1 year')
+                """.trimIndent())
+            }
+        }
+        val database = CampusDatabase(requireNotNull(url), "postgres", requireNotNull(password))
+        var createdCircle: UUID? = null
+        try {
+            testApplication {
+                application { campusModule(database, FakeCampusGateway()) }
+                suspend fun request(method: HttpMethod, path: String, actor: UUID? = viewer, body: Any? = null,
+                                    extraHeaders: Map<String, String> = emptyMap()) = client.request(path) {
+                    this.method = method
+                    if (actor != null) header(HttpHeaders.Authorization, "Bearer $actor")
+                    for ((name, value) in extraHeaders) header(name, value)
+                    if (body != null) {
+                        contentType(if (body is ByteArray) ContentType.Image.JPEG else ContentType.Application.Json)
+                        setBody(body)
+                    }
+                }
+                suspend fun saved(actor: UUID = viewer, before: String? = null): List<CommunityPost> {
+                    val path = if (before == null) "/api/feed/saved" else "/api/feed/saved?before=$before"
+                    val response = request(HttpMethod.Get, path, actor)
+                    assertEquals(HttpStatusCode.OK, response.status)
+                    return Json.decodeFromString(response.bodyAsText())
+                }
+                suspend fun detail(id: String, actor: UUID = viewer): CommunityPost {
+                    val response = request(HttpMethod.Get, "/api/feed/$id", actor)
+                    assertEquals(HttpStatusCode.OK, response.status)
+                    assertEquals("private, no-store", response.headers[HttpHeaders.CacheControl])
+                    return Json.decodeFromString(response.bodyAsText())
+                }
+                suspend fun bookmark(id: String, expected: HttpStatusCode = HttpStatusCode.NoContent,
+                                     actor: UUID = viewer, method: HttpMethod = HttpMethod.Put) {
+                    assertEquals(expected, request(method, "/api/feed/$id/saved", actor).status)
+                }
+
+                val published = request(HttpMethod.Post, "/api/feed", author, """{"text":"Texte sensible","sensitive":true}""")
+                assertEquals(HttpStatusCode.Created, published.status)
+                val textPost = Json.decodeFromString<CommunityPost>(published.bodyAsText())
+                assertTrue(textPost.sensitive)
+                assertFalse(textPost.saved)
+                assertEquals(textPost, detail(textPost.id, reader))
+                assertEquals(HttpStatusCode.Unauthorized, request(HttpMethod.Get, "/api/feed/${textPost.id}", null).status)
+                assertEquals(HttpStatusCode.Unauthorized, request(HttpMethod.Get, "/api/feed/saved", null).status)
+                assertEquals(HttpStatusCode.Forbidden, request(HttpMethod.Get, "/api/feed/saved", reader).status)
+                bookmark(textPost.id, HttpStatusCode.Forbidden, reader)
+                bookmark(textPost.id, HttpStatusCode.Forbidden, reader, HttpMethod.Delete)
+                bookmark(textPost.id)
+                bookmark(textPost.id)
+                assertEquals(listOf(textPost.copy(saved = true)), saved())
+                assertEquals(emptyList(), saved(author))
+                assertTrue(detail(textPost.id).saved)
+                val publicFeed = request(HttpMethod.Get, "/api/feed")
+                assertEquals(HttpStatusCode.OK, publicFeed.status)
+                assertTrue(Json.decodeFromString<List<CommunityPost>>(publicFeed.bodyAsText()).first { it.id == textPost.id }.saved)
+                assertFalse(detail(textPost.id, author).saved)
+                assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/saved?before=${textPost.id}", author).status)
+                bookmark(textPost.id, method = HttpMethod.Delete)
+                bookmark(textPost.id, method = HttpMethod.Delete)
+                assertTrue(saved().isEmpty())
+                assertFalse(detail(textPost.id).saved)
+                bookmark(textPost.id)
+
+                val jpeg = java.io.ByteArrayOutputStream().also {
+                    javax.imageio.ImageIO.write(java.awt.image.BufferedImage(16, 16, 1), "jpg", it)
+                }.toByteArray()
+                val alt = "Vue à l’est + café".repeat(15)
+                val photoHeaders = mapOf("X-Post-Caption" to "L%C3%A9gende", "X-Post-Alt" to alt.encodeURLParameter(),
+                    "X-Post-Sensitive" to "true")
+                for (headers in listOf(
+                    photoHeaders + ("X-Post-Alt" to "a".repeat(301)),
+                    photoHeaders + ("X-Post-Alt" to "%"),
+                    photoHeaders + ("X-Post-Sensitive" to "True")
+                )) {
+                    assertEquals(HttpStatusCode.BadRequest, request(HttpMethod.Post, "/api/feed/photo", author, jpeg, headers).status)
+                }
+                val photo = request(HttpMethod.Post, "/api/feed/photo", author, jpeg, photoHeaders)
+                assertEquals(HttpStatusCode.Created, photo.status)
+                val photoPost = Json.decodeFromString<CommunityPost>(photo.bodyAsText())
+                assertEquals("Légende", photoPost.text)
+                assertEquals(alt, photoPost.imageAlt)
+                assertTrue(photoPost.sensitive)
+                assertNotNull(photoPost.imagePath)
+                assertEquals(photoPost, detail(photoPost.id, reader))
+                bookmark(photoPost.id)
+                assertEquals(listOf(photoPost.id, textPost.id), saved().map { it.id })
+                assertEquals(listOf(textPost.id), saved(before = photoPost.id).map { it.id })
+                assertTrue(saved(before = textPost.id).isEmpty())
+
+                val circle = request(HttpMethod.Post, "/api/circles", author, """{"name":"Cercle privé"}""")
+                assertEquals(HttpStatusCode.Created, circle.status)
+                val circleId = Json.decodeFromString<CircleDto>(circle.bodyAsText()).id
+                createdCircle = UUID.fromString(circleId)
+                val invite = request(HttpMethod.Post, "/api/circles/$circleId/invite/$viewer", author)
+                assertEquals(HttpStatusCode.NoContent, invite.status)
+                assertEquals(HttpStatusCode.NoContent, request(HttpMethod.Post, "/api/circles/$circleId/accept").status)
+                val privateResponse = request(HttpMethod.Post, "/api/circles/$circleId/feed", author,
+                    """{"text":"Dans le cercle","sensitive":true}""")
+                assertEquals(HttpStatusCode.Created, privateResponse.status)
+                val privatePost = Json.decodeFromString<CommunityPost>(privateResponse.bodyAsText())
+                assertTrue(privatePost.sensitive)
+                val circleFeed = request(HttpMethod.Get, "/api/circles/$circleId/feed")
+                assertEquals(HttpStatusCode.OK, circleFeed.status)
+                assertEquals(privatePost, Json.decodeFromString<List<CommunityPost>>(circleFeed.bodyAsText()).single())
+                for (inaccessible in listOf(privatePost.id, UUID.randomUUID().toString())) {
+                    assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/$inaccessible").status)
+                    bookmark(inaccessible, HttpStatusCode.NotFound)
+                    bookmark(inaccessible, HttpStatusCode.NotFound, method = HttpMethod.Delete)
+                    assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/saved?before=$inaccessible").status)
+                }
+
+                DriverManager.getConnection(url, "postgres", password).use { db ->
+                    db.prepareStatement("update public.posts set hidden=true where id=?").use {
+                        it.setObject(1, UUID.fromString(textPost.id))
+                        assertEquals(1, it.executeUpdate())
+                    }
+                }
+                assertEquals(listOf(photoPost.id), saved().map { it.id })
+                assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/${textPost.id}").status)
+                bookmark(textPost.id, HttpStatusCode.NotFound)
+                bookmark(textPost.id, HttpStatusCode.NotFound, method = HttpMethod.Delete)
+
+                val block = request(HttpMethod.Post, "/api/blocks", author, """{"blockedId":"$viewer"}""")
+                assertEquals(HttpStatusCode.NoContent, block.status)
+                assertTrue(saved().isEmpty())
+                assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/${photoPost.id}").status)
+                bookmark(photoPost.id, HttpStatusCode.NotFound)
+                bookmark(photoPost.id, HttpStatusCode.NotFound, method = HttpMethod.Delete)
+            }
+        } finally {
+            database.close()
+            DriverManager.getConnection(url, "postgres", password).use { db ->
+                createdCircle?.let { id ->
+                    db.prepareStatement("delete from private.circles where id=?").use {
+                        it.setObject(1, id)
+                        it.executeUpdate()
+                    }
+                }
+                db.createStatement().use { it.executeUpdate("delete from auth.users where id in ($accounts)") }
+            }
+        }
+    }
+
     @Test fun campusFlowsUsePostgresAndGateAccessUntilMembershipAndFriendship() {
         assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
         val alice = UUID.fromString("a1000000-0000-4000-8000-000000000001")

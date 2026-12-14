@@ -19,24 +19,41 @@ internal fun CampusQueries.invite(id: UUID, user: UUID) =
 internal fun CampusQueries.accept(id: UUID) =
     write("update private.circle_members set role='MEMBER' where circle_id=? and user_id=? and role='INVITED'",id,uid)
 
-internal fun CampusQueries.feed(circle: UUID?, before: UUID?, single: UUID? = null) = rows("""
+internal fun CampusQueries.feed(
+    circle: UUID?, before: UUID?, single: UUID? = null, includeSaved: Boolean = true, savedOnly: Boolean = false
+) = rows("""
     select p.id,a.name,p.body,p.created_at,p.media_path,
         (select count(*) from private.post_reactions where post_id=p.id),
-        exists(select 1 from private.post_reactions where post_id=p.id and user_id=?)
+        exists(select 1 from private.post_reactions where post_id=p.id and user_id=?),
+        p.image_alt,p.sensitive,s.post_id is not null
     from public.posts p join private.profiles a on p.author_id=a.id
+    left join private.saved_posts s on s.post_id=p.id and s.user_id=? and p.circle_id is null and ?::boolean
     where not p.hidden and p.circle_id is not distinct from ?::uuid and private.connected(?,p.author_id)
+    and (not ?::boolean or s.post_id is not null)
     and (?::uuid is null or (p.created_at,p.id)<(select created_at,id from public.posts where id=?))
     and (?::uuid is null or p.id=?) order by p.created_at desc,p.id desc limit 20
-""",uid,circle,uid,before,before,single,single) {
+""",uid,uid,includeSaved,circle,uid,savedOnly,before,before,single,single) {
     CommunityPost(getString(1),getString(2),getString(3),getTimestamp(4).time,
-        getString(5)?.let { "/api/photos/post/"+getString(1) },getInt(6),getBoolean(7))
+        getString(5)?.let { "/api/photos/post/"+getString(1) },getInt(6),getBoolean(7),
+        getString(8),getBoolean(9),getBoolean(10))
 }
+internal fun CampusQueries.lockPublicPost(id: UUID) = value("""
+    select p.id from public.posts p
+    where p.id=? and p.circle_id is null and not p.hidden and private.connected(?,p.author_id)
+    for share
+""",id,uid) != null
+internal fun CampusQueries.savePost(id: UUID) =
+    write("insert into private.saved_posts(user_id,post_id) values(?,?) on conflict do nothing",uid,id)
+internal fun CampusQueries.removeSavedPost(id: UUID) =
+    write("delete from private.saved_posts where user_id=? and post_id=?",uid,id)
 internal fun CampusQueries.post(id: UUID) = rows("""
     select circle_id,media_path from public.posts p where id=? and not hidden and private.connected(?,author_id)
     and (circle_id is null or exists(select 1 from private.circle_members m where m.circle_id=p.circle_id and m.user_id=? and role<>'INVITED'))
 """,id,uid,uid) { getObject(1,UUID::class.java) to getString(2) }.firstOrNull()
-internal fun CampusQueries.publish(id: UUID, circle: UUID?, text: String, image: String?) {
-    write("insert into public.posts(id,author_id,circle_id,body,media_path) values(?,?,?,?,?)",id,uid,circle,text,image)
+internal fun CampusQueries.publish(id: UUID, circle: UUID?, text: String, image: String?, imageAlt: String?, sensitive: Boolean) {
+    write("""
+        insert into public.posts(id,author_id,circle_id,body,media_path,image_alt,sensitive) values(?,?,?,?,?,?,?)
+    """,id,uid,circle,text,image,imageAlt,sensitive)
 }
 internal fun CampusQueries.reaction(id: UUID) {
     if (write("delete from private.post_reactions where post_id=? and user_id=?",id,uid)==0)

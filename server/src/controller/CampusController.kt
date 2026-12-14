@@ -108,10 +108,22 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             post("/reports/{id}/resolve") { service.resolve(call.actor(),call.id(),call.receive<ResolveReport>().remove); call.done() }
         }
         get("/feed") { call.respond(service.feed(call.actor(),null,call.cursor("before"))) }
-        post("/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,call.receive<NewPost>().text)) }
+        get("/feed/saved") { call.respond(service.savedFeed(call.actor(),call.cursor("before"))) }
+        get("/feed/{id}") { call.respond(service.publicPost(call.actor(),call.id())) }
+        put("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),true); call.done() }
+        delete("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),false); call.done() }
+        post("/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,call.receive<NewPost>())) }
         post("/feed/photo") {
+            val actor = call.actor()
             val caption = call.request.headers["X-Post-Caption"].orEmpty().decodeURLQueryComponent()
-            call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,caption,call.image()))
+            val alt = call.request.headers["X-Post-Alt"]?.let {
+                runCatching { it.decodeURLQueryComponent(plusIsSpace = true) }
+                    .getOrElse { throw ValidationException("Description de l’image invalide.") }
+            }
+            val sensitive = call.request.headers["X-Post-Sensitive"]?.let {
+                it.toBooleanStrictOrNull() ?: throw ValidationException("Indicateur de contenu sensible invalide.")
+            } ?: false
+            call.respond(HttpStatusCode.Created,service.publish(actor,null,NewPost(caption,sensitive),call.image(),alt))
         }
         post("/feed/{id}/reaction") { service.react(call.actor(),call.id()); call.done() }
         get("/feed/{id}/comments") { call.respond(service.comments(call.actor(),call.id())) }
@@ -120,7 +132,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         get("/circles") { call.respond(service.circles(call.actor())) }
         post("/circles") { call.respond(HttpStatusCode.Created,service.createCircle(call.actor(),call.receive())) }
         get("/circles/{id}/feed") { call.respond(service.feed(call.actor(),call.id(),call.cursor("before"))) }
-        post("/circles/{id}/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),call.id(),call.receive<NewPost>().text)) }
+        post("/circles/{id}/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),call.id(),call.receive<NewPost>())) }
         post("/circles/{id}/invite/{uid}") { service.invite(call.actor(),call.id(),call.id("uid")); call.done() }
         post("/circles/{id}/accept") { service.join(call.actor(),call.id()); call.done() }
         get("/discovery") { call.respond(service.explore(call.actor(),call.cursor("cursor"),call.request.queryParameters["interest"])) }

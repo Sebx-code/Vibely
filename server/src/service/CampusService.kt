@@ -142,15 +142,30 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
             requireMember(circle)
         }
         if (before != null && readablePost(before, verified).first != circle) absent()
-        feed(circle,before)
+        feed(circle,before,includeSaved=verified)
     }
-    suspend fun publish(actor: UUID,circle: UUID?,body: String,photo: ByteArray? = null): CommunityPost {
-        val text = body.trim()
+    suspend fun publicPost(actor: UUID, id: UUID) = reader(actor) { verified ->
+        feed(null,null,id,includeSaved=verified).singleOrNull() ?: absent()
+    }
+    suspend fun savedFeed(actor: UUID, before: UUID?) = participant(actor) {
+        if (before != null && feed(null,null,before,savedOnly=true).isEmpty()) absent()
+        feed(null,before,savedOnly=true)
+    }
+    suspend fun setPostSaved(actor: UUID, id: UUID, saved: Boolean) {
+        participant(actor) {
+            if (!lockPublicPost(id)) absent()
+            if (saved) savePost(id) else removeSavedPost(id)
+        }
+    }
+    suspend fun publish(actor: UUID,circle: UUID?,body: NewPost,photo: ByteArray? = null,imageAlt: String? = null): CommunityPost {
+        val text = body.text.trim()
         require(text.length<=500 && (photo!=null || text.isNotEmpty()))
+        require(imageAlt == null || (photo != null && imageAlt.codePointCount(0, imageAlt.length) <= 300 && '\u0000' !in imageAlt))
+        val alt = imageAlt?.trim()?.takeIf(String::isNotEmpty)
         val id = UUID.randomUUID()
         suspend fun save(path: String?) = participant(actor) {
             if(circle!=null) requireMember(circle)
-            publish(id,circle,text,path)
+            publish(id,circle,text,path,alt,body.sensitive)
             feed(circle,null,id).single()
         }
         if(photo==null) return save(null)

@@ -19,10 +19,11 @@ data class ReviewDecision(val submissionId: String, val approve: Boolean, val re
 
 @Serializable
 data class CommunityPost(val id: String, val author: String, val text: String, val publishedAt: Long,
-    val imagePath: String? = null, val reactions: Int = 0, val reacted: Boolean = false)
+    val imagePath: String? = null, val reactions: Int = 0, val reacted: Boolean = false,
+    val imageAlt: String? = null, val sensitive: Boolean = false, val saved: Boolean = false)
 
 @Serializable
-data class NewPost(val text: String)
+data class NewPost(val text: String, val sensitive: Boolean = false)
 
 @Serializable
 data class CircleDto(val id: String, val name: String, val description: String, val role: String)
