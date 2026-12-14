@@ -74,13 +74,25 @@ export async function resolveReport(_previous: string, form: FormData) {
   const id = form.get('id')
   const decision = form.get('decision')
   if (isLegacyBackend() || typeof id !== 'string' || !validIdentifier(id) ||
-      (decision !== 'keep' && decision !== 'remove')) return 'Signalement invalide.'
+      (decision !== 'DISMISS' && decision !== 'HIDE_POST' && decision !== 'SUSPEND' && decision !== 'BAN')) return 'Signalement invalide.'
 
-  const result = await submit(`/reports/${encodeURIComponent(id)}/resolve`, { remove: decision === 'remove' })
+  const result = await submit(`/reports/${encodeURIComponent(id)}/resolve`, { decision })
   if (result.status === 401) return 'Session expirée. Reconnectez-vous.'
   if (result.status === 403) return 'Vous ne pouvez pas traiter ce signalement.'
   if (result.status === 409 || result.status === 404) return 'Ce signalement a changé. Actualisez la liste.'
   if (!result.ok) return 'Le signalement n’a pas pu être traité.'
   revalidatePath('/')
   redirect('/?view=reports&resolved=1')
+}
+
+export async function liftSanction(_previous: string, form: FormData) {
+  const id = form.get('id')
+  if (isLegacyBackend() || typeof id !== 'string' || !validIdentifier(id)) return 'Sanction invalide.'
+  const result = await submit(`/sanctions/${encodeURIComponent(id)}/lift`, {})
+  if (result.status === 401) return 'Session expirée. Reconnectez-vous.'
+  if (result.status === 403) return 'Seul un modérateur peut lever cette sanction.'
+  if (result.status === 409 || result.status === 404) return 'Cette sanction n’est plus active. Actualisez la liste.'
+  if (!result.ok) return 'La sanction n’a pas pu être levée.'
+  revalidatePath('/')
+  redirect('/?view=sanctions&lifted=1')
 }

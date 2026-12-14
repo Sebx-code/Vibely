@@ -57,6 +57,16 @@ where lower(email)=lower('adresse-de-revue@example.test') and email_confirmed_at
 on conflict do nothing;
 ~~~
 
+La [modération des comptes](docs/ARCHITECTURE.md#modération-des-comptes) demande un droit supplémentaire, désactivé par défaut. Après application de la migration locale `20261214140000`, un opérateur habilité peut l’attribuer à un compte de revue précis en remplaçant l’adresse fictive ci-dessous. Vérifier la ligne retournée. Utiliser `false` pour retirer ce droit.
+
+~~~sql
+update private.reviewers r set can_moderate = true
+from auth.users u
+where r.user_id = u.id and lower(u.email) = lower('adresse-de-revue@example.test')
+  and u.email_confirmed_at is not null
+returning r.user_id;
+~~~
+
 Le fil général, ses photos et ses commentaires sont accessibles dès la création du profil avec une date de naissance admissible (18 à 35 ans inclus, heure de Douala). Les lecteurs peuvent signaler une publication. Publier, commenter, liker, rencontrer des personnes, rejoindre des cercles et discuter nécessitent un âge vérifié. Les publications privées restent réservées aux membres vérifiés de chaque cercle. Les comptes suspendus restent bloqués.
 
 Depuis le profil ou en essayant de participer, envoyer une preuve fictive montrant une date de naissance. Dans la console, saisir la date lue sur le document pour approuver ou donner un motif de refus. [Règles de vérification et de confidentialité](docs/ARCHITECTURE.md#lecture-et-participation). L’app vérifie une demande en attente toutes les quinze secondes, même après le retour au fil. Sur une installation existante, appliquer les migrations de lecture et d’âge avec `"$SUPABASE_CLI" migration up` sur la pile locale, puis relancer Ktor et le client.

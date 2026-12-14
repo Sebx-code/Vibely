@@ -94,6 +94,22 @@ insert into private.verifications(user_id,status,kind) values('00000000-0000-400
 set local role authenticated;
 do $$begin assert (select count(*)=0 from public.posts); end$$;
 reset role;
+-- A live token cannot outlast a moderation decision. Expiry restores the original proof.
+insert into private.account_sanctions(user_id,report_id)
+ values ('00000000-0000-4000-8000-000000000002',gen_random_uuid());
+do $$begin
+ assert not has_table_privilege('authenticated','private.account_sanctions','select, insert, update, delete');
+ assert not has_table_privilege('vibely_api','private.reviewers','update');
+end$$;
+set local role authenticated;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+do $$begin
+ assert (select count(*)=0 from public.posts);
+ assert (select count(*)=0 from public.messages);
+end$$;
+reset role;
+update private.account_sanctions set imposed_at=now()-interval '8 days',expires_at=now()-interval '1 day';
+do $$begin assert private.age_state('00000000-0000-4000-8000-000000000002')='VERIFIED'; end$$;
 -- Ageing out takes priority even over a still-approved record and an existing chat.
 update private.profiles set birth_date=((now() at time zone 'Africa/Douala')::date - interval '36 years')::date
  where id='00000000-0000-4000-8000-000000000002';

@@ -3,20 +3,29 @@ import { accessToken } from '../lib/auth'
 import { readBackend } from '../lib/backend'
 import { isLegacyBackend } from '../lib/environment'
 import { logout } from './actions'
-import { LoginForm, ReportForm, ReviewForm } from './forms'
+import { LoginForm, ReportForm, ReviewForm, LiftForm } from './forms'
 
 export const dynamic = 'force-dynamic'
 
 type SearchParams = Record<string, string | string[] | undefined>
 type ReviewItem = { uid: string; submissionId: string; displayName: string; submittedAt: number }
-type Report = { id: string; subject: string; reason: string; createdAt: string }
-type AuditEntry = { action: string; subject: string; createdAt: string }
+type Report = {
+  id: string; subject: string; reason: string; createdAt: string
+  kind: 'ACCOUNT' | 'POST'; displayName: string; context: string; canSanction: boolean
+}
+type Sanction = { id: string; subject: string; displayName: string; imposedAt: string; expiresAt?: string | null }
+type AuditEntry = { action: string; subject: string; createdAt: string; actor: string; reportId?: string }
+const actions: Record<string, string> = {
+  SUSPEND: 'Suspension de 7 jours', BAN: 'Bannissement', LIFT: 'Sanction levée',
+  DISMISS: 'Classé sans suite', HIDE_POST: 'Publication masquée', VERIFIED: 'Âge validé', REJECTED: 'Justificatif refusé',
+}
 type Overview = Record<'profiles' | 'verified' | 'posts' | 'circles' | 'pending' | 'reports', number>
 
 const navigation = {
   overview: 'Tableau de bord',
   verifications: 'Vérification de l’âge',
   reports: 'Signalements',
+  sanctions: 'Sanctions',
   audit: 'Historique administratif',
 } as const
 type View = keyof typeof navigation
@@ -34,7 +43,7 @@ const numberFormat = new Intl.NumberFormat('fr-CM')
 
 function resolveView(params: SearchParams, legacy: boolean): View {
   if (legacy || params.request || params.decision) return 'verifications'
-  if (params.view === 'verifications' || params.view === 'reports' || params.view === 'audit') return params.view
+  if (params.view === 'verifications' || params.view === 'reports' || params.view === 'sanctions' || params.view === 'audit') return params.view
   return 'overview'
 }
 
@@ -122,11 +131,30 @@ function ReportsSection({ reports, resolved }: { reports: Report[]; resolved: bo
       : <ul className="panel rows overflow-hidden">
         {reports.map(report => <li className="grid gap-4 p-5 sm:p-6" key={report.id}>
           <div className="grid gap-2">
-            <h2 className="wrap-anywhere">{report.subject}</h2>
+            <h2 className="wrap-anywhere">{report.kind === 'POST' ? 'Publication de ' : 'Compte de '}{report.displayName}</h2>
+            <p className="muted text-sm wrap-anywhere">{report.subject}</p>
+            {report.context && <blockquote className="border-l-2 border-line pl-3 wrap-anywhere whitespace-pre-wrap">{report.context}</blockquote>}
+            <p className="text-sm font-bold">Motif du signalement</p>
             <time className="muted text-sm" dateTime={report.createdAt}>{dateLabel(report.createdAt)}</time>
             <p className="wrap-anywhere whitespace-pre-wrap">{report.reason}</p>
           </div>
-          <ReportForm id={report.id} />
+          <ReportForm id={report.id} post={report.kind === "POST"} canSanction={report.canSanction} />
+        </li>)}
+      </ul>}
+  </>
+}
+
+function SanctionsSection({ items, lifted }: { items: Sanction[]; lifted: boolean }) {
+  return <>
+    {lifted && <p className="feedback success" role="status">Sanction levée. Les critères d’accès habituels s’appliquent à nouveau.</p>}
+    {items.length === 0 ? <p className="panel muted p-5">Aucune sanction active.</p> :
+      <ul className="panel rows overflow-hidden">
+        {items.map(item => <li className="grid gap-3 p-5 sm:p-6" key={item.id}>
+          <h2 className="wrap-anywhere">{item.displayName}</h2>
+          <p className="muted text-sm wrap-anywhere">{item.subject}</p>
+          <p className="font-bold">{item.expiresAt ? 'Suspension jusqu’au ' + dateLabel(item.expiresAt) : 'Bannissement sans échéance'}</p>
+          <p className="muted text-sm">Depuis le {dateLabel(item.imposedAt)} · Heure de Douala</p>
+          <LiftForm id={item.id} />
         </li>)}
       </ul>}
   </>
@@ -144,8 +172,10 @@ function AuditSection({ entries }: { entries: AuditEntry[] }) {
         </tr></thead>
         <tbody className="rows">
           {entries.map((entry, index) => <tr key={entry.createdAt + '-' + index}>
-            <td className="px-5 py-3 font-semibold">{entry.action}</td>
-            <td className="px-5 py-3 wrap-anywhere">{entry.subject}</td>
+            <td className="px-5 py-3 font-semibold">{actions[entry.action] ?? entry.action}
+              <div className="muted text-xs wrap-anywhere">Par {entry.actor}</div></td>
+            <td className="px-5 py-3 wrap-anywhere">{entry.subject}
+              {entry.reportId && <div className="muted text-xs">Signalement {entry.reportId}</div>}</td>
             <td className="muted whitespace-nowrap px-5 py-3"><time dateTime={entry.createdAt}>{dateLabel(entry.createdAt)}</time></td>
           </tr>)}
         </tbody>
@@ -167,6 +197,14 @@ async function loadView(view: View, token: string, params: SearchParams) {
       const { status, data } = await readBackend<Report[]>('/reports', token)
       return { status, content: data && <ReportsSection reports={data} resolved={params.resolved === '1'} /> }
     }
+    case 'sanctions': {
+      const { status, data } = await readBackend<Sanction[]>('/sanctions', token)
+      if (status === 403) {
+        const access = await readBackend<Overview>('/overview', token)
+        if (access.data) return { status: 200, content: <p className="panel muted p-5">Seuls les modérateurs de comptes peuvent consulter et lever les sanctions.</p> }
+      }
+      return { status, content: data && <SanctionsSection items={data} lifted={params.lifted === '1'} /> }
+    }
     case 'audit': {
       const { status, data } = await readBackend<AuditEntry[]>('/audit', token)
       return { status, content: data && <AuditSection entries={data} /> }
@@ -182,7 +220,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const view = resolveView(params, legacy)
   const { status, content } = await loadView(view, session.token, params)
   if (status === 401) return <SignIn />
-  const views: View[] = legacy ? ['verifications'] : ['overview', 'verifications', 'reports', 'audit']
+  const views: View[] = legacy ? ['verifications'] : ['overview', 'verifications', 'reports', 'sanctions', 'audit']
 
   return <div className="min-h-dvh">
     <a className="skip-link" href="#main">Aller au contenu</a>

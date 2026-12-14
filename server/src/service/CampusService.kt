@@ -231,6 +231,35 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
     }
     suspend fun overview(actor: UUID) = admin(actor) { overview() }
     suspend fun audit(actor: UUID) = admin(actor) { audit() }
-    suspend fun reports(actor: UUID) = admin(actor) { reports() }
-    suspend fun resolve(actor: UUID,id: UUID,remove: Boolean) = admin(actor) { if(!resolve(id,remove)) conflict() }
+    suspend fun reports(actor: UUID) = admin(actor) { reports(moderator()) }
+    suspend fun resolve(actor: UUID, id: UUID, body: ResolveReport) = admin(actor) {
+        require((body.decision == null) != (body.remove == null))
+        val action = body.decision ?: if (body.remove == true) "HIDE_POST" else "DISMISS"
+        val target = lockReport(id) ?: conflict()
+        when (action) {
+            "DISMISS" -> Unit
+            "HIDE_POST" -> hidePost(target.post ?: conflict())
+            "SUSPEND", "BAN" -> {
+                if (!moderator()) denied()
+                val user = target.account ?: conflict()
+                if (user == actor || isStaff(user)) denied()
+                profileLock(user) ?: absent()
+                restrictAccount(user, id, if (action == "SUSPEND") 7 else null)
+            }
+            else -> throw ValidationException("Décision inconnue.")
+        }
+        closeReport(id)
+        recordDecision(action, target.account ?: requireNotNull(target.post), id)
+        Unit
+    }
+    suspend fun sanctions(actor: UUID) = admin(actor) {
+        if (!moderator()) denied()
+        sanctions()
+    }
+    suspend fun lift(actor: UUID, id: UUID) = admin(actor) {
+        if (!moderator()) denied()
+        val (user, report) = liftSanction(id) ?: conflict()
+        recordDecision("LIFT", user, report)
+        Unit
+    }
 }

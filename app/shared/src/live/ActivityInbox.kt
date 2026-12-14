@@ -25,6 +25,8 @@ internal class ActivityInbox(private val api: TinderApi) {
         private set
     var unavailable by mutableStateOf(false)
         private set
+    var accessDenied = false
+        private set
     var opened by mutableStateOf(false)
     var refreshKey by mutableIntStateOf(0)
         private set
@@ -38,6 +40,7 @@ internal class ActivityInbox(private val api: TinderApi) {
         generation++
         refreshKey++
         items = emptyList()
+        accessDenied = false
         opened = false
         unavailable = false
         loading = false
@@ -72,6 +75,7 @@ internal class ActivityInbox(private val api: TinderApi) {
         return try {
             val page = api.notifications()
             if (version != generation || api.session?.uid != uid) return null
+            accessDenied = false
             unavailable = false
             reconcile(page, activeChat())
         } catch (e: CancellationException) {
@@ -79,6 +83,7 @@ internal class ActivityInbox(private val api: TinderApi) {
         } catch (e: Exception) {
             if (version == generation) {
                 unavailable = true
+                accessDenied = e is ApiFailure && e.status == 403
                 // Never retain names after the server has withdrawn access.
                 if (e is ApiFailure && e.status in 401..403) items = emptyList()
             }

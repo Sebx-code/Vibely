@@ -105,7 +105,9 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             get("/overview") { call.respond(service.overview(call.actor())) }
             get("/audit") { call.respond(service.audit(call.actor())) }
             get("/reports") { call.respond(service.reports(call.actor())) }
-            post("/reports/{id}/resolve") { service.resolve(call.actor(),call.id(),call.receive<ResolveReport>().remove); call.done() }
+            post("/reports/{id}/resolve") { service.resolve(call.actor(),call.id(),call.receive()); call.done() }
+            get("/sanctions") { call.respond(service.sanctions(call.actor())) }
+            post("/sanctions/{id}/lift") { service.lift(call.actor(),call.id()); call.done() }
         }
         get("/feed") { call.respond(service.feed(call.actor(),null,call.cursor("before"))) }
         get("/feed/saved") { call.respond(service.savedFeed(call.actor(),call.cursor("before"))) }

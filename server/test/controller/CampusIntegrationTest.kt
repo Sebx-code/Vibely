@@ -456,6 +456,48 @@ class CampusIntegrationTest {
                 ok(HttpMethod.Post, "/api/conversations/$conversationId/messages", alice, message)
                 val history = "/api/conversations/$conversationId/messages"
                 assertEquals(1,Json.parseToJsonElement(ok(HttpMethod.Get,history,bob).bodyAsText()).jsonArray.size)
+                // A reviewer without the moderation grant cannot ban an account.
+                val reports = "/api/admin/reports"
+                val sanctions = "/api/admin/sanctions"
+                suspend fun reportBob(): String {
+                    ok(HttpMethod.Post, "/api/reports", alice, """{"reportedId":"$bob","reason":"Spam"}""")
+                    val report = Json.parseToJsonElement(ok(HttpMethod.Get,reports,reviewer).bodyAsText()).jsonArray.single().jsonObject
+                    assertEquals("ACCOUNT",report.getValue("kind").jsonPrimitive.content)
+                    assertEquals(bob.toString(),report.getValue("subject").jsonPrimitive.content)
+                    return "$reports/" + report.getValue("id").jsonPrimitive.content + "/resolve"
+                }
+                val first = reportBob()
+                val ban = """{"decision":"BAN"}"""
+                assertEquals(403,request(HttpMethod.Post,first,reviewer,ban).status.value)
+                assertEquals(403,request(HttpMethod.Get,sanctions,alice).status.value)
+                assertEquals(403,request(HttpMethod.Post,first,alice,ban).status.value)
+                assertEquals(409,request(HttpMethod.Post,first,reviewer,"""{"remove":true}""").status.value)
+                DriverManager.getConnection(url,"postgres",password).use { db ->
+                    db.createStatement().use { it.executeUpdate("update private.reviewers set can_moderate=true where user_id='$reviewer'") }
+                }
+                for (decision in listOf("SUSPEND","BAN")) {
+                    val path = if (decision=="SUSPEND") first else reportBob()
+                    assertEquals(400,request(HttpMethod.Post,path,reviewer,"""{"decision":"OTHER"}""").status.value)
+                    ok(HttpMethod.Post,path,reviewer,"""{"decision":"$decision"}""")
+                    assertEquals(409,request(HttpMethod.Post,path,reviewer,ban).status.value)
+                    val status = Json.parseToJsonElement(ok(HttpMethod.Get,"/api/age-verification",bob).bodyAsText()).jsonObject
+                    assertEquals("SUSPENDED",status.getValue("status").jsonPrimitive.content)
+                    assertEquals(decision,status.getValue("restriction").jsonPrimitive.content)
+                    for (resource in listOf("/api/feed","/api/circles","/api/notifications",history)) {
+                        assertEquals(403,request(HttpMethod.Get,resource,bob).status.value)
+                    }
+                    assertEquals(403,request(HttpMethod.Post,history,alice,message).status.value)
+                    assertEquals(403,request(HttpMethod.Post,"/api/feed",bob,"""{"text":"Test"}""").status.value)
+                    val sanction = Json.parseToJsonElement(ok(HttpMethod.Get,sanctions,reviewer).bodyAsText()).jsonArray.single().jsonObject
+                    assertEquals(decision=="BAN",sanction["expiresAt"]?.jsonPrimitive?.contentOrNull==null)
+                    val lift = "$sanctions/" + sanction.getValue("id").jsonPrimitive.content + "/lift"
+                    assertEquals(403,request(HttpMethod.Post,lift,bob).status.value)
+                    ok(HttpMethod.Post,lift,reviewer)
+                    assertEquals(409,request(HttpMethod.Post,lift,reviewer).status.value)
+                    assertContains(ok(HttpMethod.Get,"/api/age-verification",bob).bodyAsText(),"APPROVED")
+                    ok(HttpMethod.Get,history,bob)
+                    assertContains(ok(HttpMethod.Get,"/api/admin/audit",reviewer).bodyAsText(),decision)
+                }
                 ok(HttpMethod.Post, "/api/blocks", alice, """{"blockedId":"$bob"}""")
                 assertEquals(403,request(HttpMethod.Get,history,bob).status.value)
                 assertEquals(403,request(HttpMethod.Post,history,bob,message).status.value)

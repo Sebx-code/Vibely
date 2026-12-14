@@ -49,6 +49,14 @@ La migration conserve les anciennes demandes dans `private.verifications` avec l
 
 L’équipe saisit la date lue sur la preuve. Pour une approbation, Ktor exige `verifiedBirthDate` au format AAAA-MM-JJ et la compare à la date du profil verrouillé. La date déclarée ne figure pas dans la file et le serveur ne conserve pas de deuxième copie de la date saisie. Un refus exige un motif. Le contrôle manuel ne garantit ni l’authenticité du document ni son appartenance à la personne. La lecture avant validation repose sur une déclaration.
 
+## Modération des comptes
+
+La console reçoit le type de signalement, la cible, le motif et un contexte limité au texte signalé ou à la bio. L’identité de la personne qui signale reste privée. Chaque décision porte sur l’identifiant du signalement. Ktor détermine lui-même la cible et verrouille la demande dans une transaction qui enregistre aussi la décision, son auteur et la cible dans le journal.
+
+Un membre de l’équipe de revue peut classer une demande (`DISMISS`) ou masquer le post signalé (`HIDE_POST`). Les clients historiques peuvent encore envoyer `remove` seul. Seul un membre de l’équipe avec `can_moderate` peut agir sur un signalement de compte, consulter les sanctions actives et les lever. Les comptes de l’équipe sont protégés. `SUSPEND` coupe l’accès pendant 7 jours et `BAN` le coupe sans date de fin. La levée cible l’UUID de la sanction, pour éviter de lever une autre décision prise entre-temps. Une double décision renvoie 409.
+
+La restriction concerne le compte Vibely. La session Auth reste utilisable pour consulter le statut ou supprimer son compte. Les appels communautaires suivants et les lectures directes de posts et messages sous RLS contrôlent le statut effectif. La synchronisation du centre d’activité redemande le statut après un refus 403. Les lecteurs non vérifiés le retrouvent à l’actualisation. Ni le motif du signalement ni l’identité du rapporteur ne sont transmis à la personne sanctionnée. La levée et l’expiration réappliquent les critères d’âge et le justificatif existant. Les anciennes publications restent visibles tant qu’elles ne sont pas masquées.
+
 ## Favoris, partage et contenu sensible
 
 La migration `20261213213219_community_features.sql` ajoute `image_alt` et `sensitive` à `public.posts` sans modifier le contenu existant. Les textes du fil et des cercles acceptent le booléen facultatif `sensitive`. L’envoi binaire d’une photo accepte `X-Post-Alt` encodé en UTF-8 puis en pourcentage, jusqu’à 300 caractères, et `X-Post-Sensitive` avec la valeur `true` ou `false`. Le serveur retourne `imageAlt`, `sensitive` et le booléen personnel `saved`.
@@ -119,7 +127,7 @@ sequenceDiagram
 | Compte | POST /api/users, GET PUT DELETE /api/users/me, PUT /api/users/me/interests |
 | Photos | POST /api/users/me/photos/upload, PUT /api/users/me/photos/{id}/primary, DELETE /api/users/me/photos/{id}, GET /api/photos/{avatar ou post}/{id} |
 | Vérification | GET POST /api/age-verification, GET /api/admin/verifications, GET /api/admin/verifications/{uid}/proof/{version}, POST /api/admin/verifications/{uid}/decision |
-| Modération | GET /api/admin/{overview ou audit ou reports}, POST /api/admin/reports/{id}/resolve |
+| Modération | GET /api/admin/{overview ou audit ou reports ou sanctions}, POST /api/admin/reports/{id}/resolve, POST /api/admin/sanctions/{id}/lift |
 | Fil | GET POST /api/feed, GET /api/feed/{id}, POST /api/feed/photo, GET POST /api/feed/{id}/comments, POST /api/feed/{id}/{reaction ou report} |
 | Exploration | GET /api/discovery, POST /api/help, POST /api/recommendations, GET /api/friends/requests, POST /api/friends/{uid}, POST /api/friends/{uid}/accept |
 | Notifications | GET /api/notifications, PUT /api/notifications/read |

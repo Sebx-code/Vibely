@@ -35,7 +35,8 @@ internal fun VerificationScreen(state: LiveState) {
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(when (status) {
             VerificationStatus.PENDING -> t("On vérifie ton âge", "We’re checking your age")
-            VerificationStatus.SUSPENDED -> t("Compte suspendu", "Account suspended")
+            VerificationStatus.SUSPENDED -> if (state.verification?.restriction == "BAN")
+                t("Compte banni", "Account banned") else t("Compte suspendu", "Account suspended")
             VerificationStatus.OUT_OF_RANGE -> t("Vibely, de 18 à 35 ans", "Vibely is for ages 18 to 35")
             else -> t("Vérifie ton âge", "Verify your age")
         }, style = MaterialTheme.typography.headlineMedium)
@@ -58,7 +59,11 @@ internal fun VerificationScreen(state: LiveState) {
                 }
             }
             VerificationStatus.OUT_OF_RANGE -> Text(t("D’après ta date de naissance, tu n’as pas accès à la communauté. Vibely est ouvert du jour de tes 18 ans à la veille de tes 36 ans.", "Based on your birth date, you can’t access the community. Vibely is open from your 18th birthday until the day before you turn 36."))
-            VerificationStatus.SUSPENDED -> Text(t("Contacte l’assistance pour en savoir plus.", "Contact support for details."))
+            VerificationStatus.SUSPENDED -> {
+                if (state.verification?.restriction == "SUSPEND")
+                    Text(t("La suspension dure 7 jours à compter de la décision.", "The suspension lasts 7 days from the decision."))
+                Text(t("Contacte l’assistance pour en savoir plus.", "Contact support for details."))
+            }
             else -> Text(t("Chargement de ton statut…", "Loading your status…"))
         }
         VTextButton(onClick = { state.action { state.loadAccount() } }, enabled = !state.busy) { Text(t("Actualiser mon statut", "Refresh status")) }

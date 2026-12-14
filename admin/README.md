@@ -1,6 +1,6 @@
 # Console d’administration Vibely
 
-La console présente le tableau de bord, les vérifications d’âge des 18–35 ans, les signalements de publications et l’historique administratif. Ktor vérifie le jeton et les droits du compte pour chaque lecture et chaque décision. Les justificatifs sont servis via la console avec la session de l’administrateur et des en-têtes qui interdisent leur mise en cache.
+La console présente le tableau de bord, les vérifications d’âge des 18–35 ans, les signalements de comptes et de publications, les sanctions actives et l’historique administratif. Ktor vérifie le jeton et les droits du compte pour chaque lecture et chaque décision. Les justificatifs sont servis via la console avec la session de l’administrateur et des en-têtes qui interdisent leur mise en cache.
 
 ## Développement avec Supabase
 

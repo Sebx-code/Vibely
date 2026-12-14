@@ -45,6 +45,9 @@ internal fun SyncInbox(state: LiveState) {
                         state.authenticated = false
                         break
                     }
+                    if (inbox.accessDenied && !state.busy && state.api.session?.uid == uid) {
+                        state.action { state.loadAccount() }
+                    }
                     if (event != null && !inbox.opened && device?.enabled(uid) == true) {
                         device.display(alertTitle(event.kind, english),
                             if (english) "Open Vibely to see what’s new." else "Ouvre Vibely pour voir ce qui se passe.")

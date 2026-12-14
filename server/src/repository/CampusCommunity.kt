@@ -112,18 +112,3 @@ internal fun CampusQueries.overview() = rows("""select
     (select count(*) from public.posts where not hidden),(select count(*) from private.circles),
     (select count(*) from private.verifications where kind='AGE' and status='PENDING' and private.age_state(user_id)='PENDING'),(select count(*) from private.reports where resolved_at is null)
 """) { listOf("profiles","verified","posts","circles","pending","reports").mapIndexed { i,k -> k to getInt(i+1) }.toMap() }.single()
-internal fun CampusQueries.audit() = rows("select action,subject,created_at from private.audit_logs order by created_at desc limit 100") {
-    mapOf("action" to getString(1),"subject" to getString(2),"createdAt" to getTimestamp(3).toInstant().toString())
-}
-internal fun CampusQueries.reports() = rows("""
-    select id,coalesce(post_id,target),reason,created_at from private.reports where resolved_at is null order by created_at limit 100
-""") { mapOf("id" to getString(1),"subject" to getString(2),"reason" to getString(3),"createdAt" to getTimestamp(4).toInstant().toString()) }
-internal fun CampusQueries.resolve(id: UUID,remove: Boolean): Boolean {
-    val subject = rows("update private.reports set resolved_at=now() where id=? and resolved_at is null returning post_id",id) {
-        getObject(1,UUID::class.java)
-    }
-    if (subject.isEmpty() || (remove && subject.first()==null)) return false
-    if (remove) write("update public.posts set hidden=true where id=?",subject.first())
-    write("insert into private.audit_logs(actor,action,subject) values(?,?,?)",uid,if(remove) "HIDE_POST" else "DISMISS",id)
-    return true
-}

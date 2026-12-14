@@ -9,7 +9,7 @@ enum class VerificationStatus { UNVERIFIED, PENDING, APPROVED, REJECTED, EXPIRED
 typealias StudentStatus = VerificationStatus
 
 @Serializable
-data class VerificationState(val status: VerificationStatus, val reason: String? = null)
+data class VerificationState(val status: VerificationStatus, val reason: String? = null, val restriction: String? = null)
 
 @Serializable
 data class ReviewItem(val uid: String, val submissionId: String, val submittedAt: Long, val displayName: String)
@@ -32,4 +32,12 @@ data class CircleDto(val id: String, val name: String, val description: String, 
 data class NewCircle(val name: String, val description: String = "")
 
 @Serializable
-data class ResolveReport(val remove: Boolean)
+data class ResolveReport(val remove: Boolean? = null, val decision: String? = null)
+
+@Serializable
+data class ModerationReport(val id: String, val subject: String, val reason: String, val createdAt: String,
+    val kind: String, val displayName: String, val context: String, val canSanction: Boolean)
+
+@Serializable
+data class AccountSanction(val id: String, val subject: String, val displayName: String,
+    val imposedAt: String, val expiresAt: String?)

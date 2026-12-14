@@ -94,6 +94,9 @@ class ActivityInboxTest {
             assertTrue(inbox.items.isEmpty())
             assertTrue(inbox.unavailable)
             assertFalse(inbox.loading)
+            assertTrue(inbox.accessDenied)
+            inbox.clear()
+            assertFalse(inbox.accessDenied)
         } finally { api.close() }
     }
 

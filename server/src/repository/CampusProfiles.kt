@@ -41,12 +41,20 @@ internal fun CampusQueries.people(requests: Boolean, cursor: UUID?, interest: St
     UserResponse(getString(1),getString(2),0,null,getString(3),photos,(getArray(5).array as Array<*>).map { it.toString() },true)
 }
 
-internal fun CampusQueries.verification() = VerificationState(
-    when(val status = state()) {
+internal fun CampusQueries.verification(): VerificationState {
+    val status = when(val effective = state()) {
         "VERIFIED" -> VerificationStatus.APPROVED
-        else -> VerificationStatus.valueOf(requireNotNull(status))
-    }, value("select reason from private.verifications where kind='AGE' and user_id=? order by submitted_at desc,id desc limit 1",uid)
-)
+        else -> VerificationStatus.valueOf(requireNotNull(effective))
+    }
+    val restriction = if (status == VerificationStatus.SUSPENDED) value("""
+        select case when expires_at is null then 'BAN' else 'SUSPEND' end
+        from private.account_sanctions where user_id=? and (expires_at is null or expires_at>now())
+    """,uid) else null
+    val reason = if (status == VerificationStatus.REJECTED)
+        value("select reason from private.verifications where kind='AGE' and user_id=? order by submitted_at desc,id desc limit 1",uid)
+    else null
+    return VerificationState(status,reason,restriction)
+}
 internal fun CampusQueries.pending() = rows("""
     select v.user_id,v.id,v.submitted_at,p.name from private.verifications v join private.profiles p on v.user_id=p.id
     where v.kind='AGE' and v.status='PENDING' and private.age_state(p.id)='PENDING' order by submitted_at limit 100
