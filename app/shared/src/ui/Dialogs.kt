@@ -16,11 +16,11 @@ import androidx.compose.ui.window.DialogProperties
             val compact=maxWidth<600.dp
             Surface(Modifier.widthIn(max=540.dp).fillMaxWidth(if(compact) 1f else .94f)
                 .heightIn(max=maxHeight*(if(compact) 1f else .94f)),
-                shape=RoundedCornerShape(if(compact) 0.dp else 12.dp),color=MaterialTheme.colorScheme.surface) {
+                shape=RoundedCornerShape(if(compact) 0.dp else 24.dp),color=MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(if(compact) 16.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                        IconAction("close","Fermer",onDismiss)
+                        IconAction("close",t("Fermer","Close"),onDismiss)
                     }
                     Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {content()}
                 }

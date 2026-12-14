@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun SplashScreen(reducedMotion: Boolean = false, onFinished: () -> Unit) {
@@ -15,9 +16,9 @@ fun SplashScreen(reducedMotion: Boolean = false, onFinished: () -> Unit) {
         onFinished()
     }
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
+        Modifier.fillMaxSize().background(TinderColors.Primary).safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
-        Brand()
+        Glyph("brand", TinderColors.Primary, Modifier.size(96.dp))
     }
 }
