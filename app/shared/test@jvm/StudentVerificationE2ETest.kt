@@ -10,7 +10,7 @@ import org.example.tinder.ui.Destination
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class StudentVerificationE2ETest {
-    @Test fun mobileClientSubmitsThenReadsFeedAfterConsoleApproval() = runBlocking {
+    @Test fun mobileClientSubmitsThenParticipatesAfterConsoleApproval() = runBlocking {
         assumeTrue(System.getenv("STUDENT_REVIEW_E2E") == "1", "Requires local verification emulators and console")
         val localSupabase = System.getenv("VIBELY_STACK_E2E")=="1"
         val api = if (localSupabase) TinderApi(ConnectionConfig("http://127.0.0.1:8082","",null,true))
@@ -20,6 +20,11 @@ class StudentVerificationE2ETest {
             state.login(System.getenv("REVIEW_TEST_EMAIL"), System.getenv("REVIEW_TEST_PASSWORD"), false)
             withTimeout(60000) { while (state.busy) delay(50) }
             assertEquals(StudentStatus.UNVERIFIED, state.verification?.status, state.error)
+            if (localSupabase) {
+                assertTrue(state.canReadFeed)
+                assertFalse(state.canParticipate)
+                assertNull(state.error)
+            }
             val photo = PickedPhoto(Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPYqeMJRAwQCgAi1gS5CuzTzwAAAABJRU5ErkJggg=="), "image/png", "attestation-fictive.png")
             for (decision in listOf(StudentStatus.REJECTED, StudentStatus.APPROVED)) {
                 state.verification = api.submitProof(photo)
@@ -31,12 +36,33 @@ class StudentVerificationE2ETest {
                     }
                 }
                 assertEquals(decision, state.verification?.status)
-                if (decision == StudentStatus.REJECTED) assertEquals("Année illisible", state.verification?.reason)
+                if (localSupabase) {
+                    assertTrue(state.canReadFeed)
+                    assertEquals(decision == StudentStatus.APPROVED, state.canParticipate)
+                }
+                if (decision == StudentStatus.REJECTED) assertEquals(if (localSupabase) "Date illisible" else "Année illisible", state.verification?.reason)
             }
             assertEquals(Destination.Feed, state.destination)
             val post = api.publish("Bonjour depuis le client mobile")
             state.loadAccount()
             assertTrue(state.feed.any { it.id == post.id })
+            if (localSupabase) {
+                val alt = "Façade à Douala + entrée côté rue"
+                val picture = api.publishPhoto("Visite", photo, alt, sensitive = true)
+                assertEquals(alt, api.getPost(picture.id).imageAlt)
+                assertTrue(picture.sensitive)
+                state.loadAccount()
+                state.changeBookmark(picture)
+                assertTrue(state.feed.first { it.id == picture.id }.saved)
+                state.savedPosts = api.savedFeed()
+                assertEquals(picture.id, state.savedPosts.single().id)
+                state.reactTo(picture)
+                assertTrue(state.savedPosts.single().reacted)
+                assertTrue(api.getPost(picture.id).reacted)
+                state.changeBookmark(state.savedPosts.single())
+                assertTrue(api.savedFeed().isEmpty())
+                assertFalse(state.feed.first { it.id == picture.id }.saved)
+            }
         } finally { api.close() }
     }
 }

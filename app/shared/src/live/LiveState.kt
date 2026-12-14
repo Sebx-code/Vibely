@@ -40,6 +40,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     }
     var actionFailures by mutableIntStateOf(0)
         private set
+    var arrivingPostId by mutableStateOf<String?>(null)
     var feed by mutableStateOf<List<CommunityPost>>(emptyList())
     var accountDeletionPending by mutableStateOf(false)
     var profileDraft: ProfileDraft? = null
@@ -91,20 +92,48 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             return@action
         }
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
-        verification=null;showVerification=false;feed=emptyList();destination=Destination.Feed
+        viewingSaved=false;savedPosts=emptyList();arrivingPostId=null;verification=null;showVerification=false;feed=emptyList();destination=Destination.Feed
         me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null
         drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
         authenticated=true
         loadAccount()
     }
+    var savedPosts by mutableStateOf<List<CommunityPost>>(emptyList())
+    var viewingSaved by mutableStateOf(false)
+    var moreSaved by mutableStateOf(false)
+        private set
+
+    suspend fun loadBookmarks(append: Boolean = false) {
+        val page = api.savedFeed(if (append) savedPosts.lastOrNull()?.id else null)
+        savedPosts = if (append) (savedPosts + page).distinctBy { it.id } else page
+        moreSaved = page.size == 20
+    }
+
+    suspend fun changeBookmark(post: CommunityPost) {
+        api.setSaved(post.id, !post.saved)
+        feed = feed.map { if (it.id == post.id) it.copy(saved = !post.saved) else it }
+        if (post.saved) {
+            savedPosts = savedPosts.filterNot { it.id == post.id }
+            if (viewingSaved && savedPosts.isEmpty() && moreSaved) loadBookmarks()
+        }
+    }
+
     suspend fun reactTo(post: CommunityPost) {
         api.react(post.id)
-        feed = feed.map { current ->
-            if (current.id != post.id) current else current.copy(
-                reacted = !current.reacted,
-                reactions = (current.reactions + if (current.reacted) -1 else 1).coerceAtLeast(0)
-            )
-        }
+        fun update(current: CommunityPost) = if (current.id != post.id) current else current.copy(
+            reacted = !current.reacted,
+            reactions = (current.reactions + if (current.reacted) -1 else 1).coerceAtLeast(0)
+        )
+        feed = feed.map(::update)
+        savedPosts = savedPosts.map(::update)
+    }
+
+    suspend fun sharePost(postId: String, conversationId: String, clientId: String) {
+        // Only a reference goes into chat. Recheck visibility on send and again on open.
+        api.getPost(postId)
+        val response = api.send(conversationId, SendMessageRequest(sharedPostReference(postId), clientId))
+        recordMessage(conversationId, response)
+        notice = api.copy("Publication partagée.", "Post shared.")
     }
 
     suspend fun loadAccount() {
@@ -113,6 +142,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
         verification = api.verification()
         if (!canParticipate) {
+            viewingSaved = false
+            savedPosts = emptyList()
             if (destination != Destination.Profile) destination = Destination.Feed
             profiles = emptyList()
             conversations = emptyList()
@@ -132,6 +163,10 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
         section("Fil") {feed = api.feed()}
         if (canParticipate) {
+            if (viewingSaved) {
+                savedPosts = emptyList()
+                section("Favoris") { loadBookmarks() }
+            }
             section("Découverte") {loadDiscovery()}
             section("Conversations") {conversations=api.conversations()}
         }
@@ -219,6 +254,9 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         revision++
         verification = null
         showVerification = false
+        viewingSaved = false
+        savedPosts = emptyList()
+        arrivingPostId = null
         feed = emptyList()
         destination = Destination.Feed
         category = null
@@ -261,6 +299,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
         done()
         if (action == "block" && api.isVibely) {
+            savedPosts = emptyList()
             feed = emptyList()
             feed = api.feed()
         }

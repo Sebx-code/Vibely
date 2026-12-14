@@ -171,13 +171,20 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, verificationPath))
     suspend fun feed(before: String? = null): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/feed" + (before?.let { "?before=" + id(it) } ?: "")))
+    suspend fun savedFeed(before: String? = null): List<CommunityPost> =
+        json.decodeFromString(request(HttpMethod.Get, "/api/feed/saved" + (before?.let { "?before=" + id(it) } ?: "")))
+    suspend fun getPost(postId: String): CommunityPost =
+        json.decodeFromString(request(HttpMethod.Get, "/api/feed/${id(postId)}"))
+    suspend fun setSaved(postId: String, saved: Boolean) {
+        request(if (saved) HttpMethod.Put else HttpMethod.Delete, "/api/feed/${id(postId)}/saved")
+    }
     suspend fun circles(): List<CircleDto> = json.decodeFromString(request(HttpMethod.Get, "/api/circles"))
     suspend fun createCircle(name: String, description: String): CircleDto =
         json.decodeFromString(request(HttpMethod.Post, "/api/circles", json.encodeToJsonElement(NewCircle(name,description))))
     suspend fun circleFeed(id: String): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/circles/${id(id)}/feed"))
-    suspend fun publishInCircle(id: String,text: String): CommunityPost =
-        json.decodeFromString(request(HttpMethod.Post, "/api/circles/${id(id)}/feed", json.encodeToJsonElement(NewPost(text))))
+    suspend fun publishInCircle(id: String, text: String, sensitive: Boolean = false): CommunityPost =
+        json.decodeFromString(request(HttpMethod.Post, "/api/circles/${id(id)}/feed", json.encodeToJsonElement(NewPost(text, sensitive))))
     suspend fun invite(circleId: String, uid: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/invite/${id(uid)}") }
     suspend fun acceptCircle(circleId: String) { request(HttpMethod.Post,"/api/circles/${id(circleId)}/accept") }
     suspend fun requestFriend(uid: String) { request(HttpMethod.Post,"/api/friends/${id(uid)}") }
@@ -188,19 +195,21 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         json.decodeFromString(request(HttpMethod.Get,"/api/feed/${id(postId)}/comments"))
     suspend fun comment(postId: String,text: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewPost(text))) }
     suspend fun reportPost(postId: String,reason: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/report",json.encodeToJsonElement(NewPost(reason))) }
-    suspend fun publishPhoto(text: String,photo: PickedPhoto): CommunityPost {
+    suspend fun publishPhoto(text: String, photo: PickedPhoto, imageAlt: String = "", sensitive: Boolean = false): CommunityPost {
         require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)
         val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/photo") {
             bearerAuth(token())
             header("X-Post-Caption", text.encodeURLParameter())
+            if (imageAlt.isNotBlank()) header("X-Post-Alt", imageAlt.trim().encodeURLParameter())
+            header("X-Post-Sensitive", sensitive.toString())
             contentType(ContentType.parse(photo.mimeType))
             setBody(photo.bytes)
         }
-        if (!response.status.isSuccess()) throw ApiFailure(response.status.value,"Photo non publiée. Vérifiez le format et la connexion.")
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value,copy("Photo non publiée. Vérifiez le format et la connexion.", "Couldn’t post the photo. Check its format and your connection."))
         return json.decodeFromString(response.bodyAsText())
     }
-    suspend fun publish(text: String): CommunityPost =
-        json.decodeFromString(request(HttpMethod.Post, "/api/feed", json.encodeToJsonElement(NewPost(text))))
+    suspend fun publish(text: String, sensitive: Boolean = false): CommunityPost =
+        json.decodeFromString(request(HttpMethod.Post, "/api/feed", json.encodeToJsonElement(NewPost(text, sensitive))))
 
     suspend fun submitProof(photo: PickedPhoto): VerificationState {
         require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)

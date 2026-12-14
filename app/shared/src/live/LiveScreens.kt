@@ -1,24 +1,17 @@
 package org.example.tinder.live
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import io.ktor.client.request.*
@@ -27,20 +20,13 @@ import io.ktor.http.*
 import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
-import org.example.tinder.api.*
 import org.example.tinder.data.MAX_PICKED_PHOTO_BYTES
 import org.example.tinder.data.TinderApi
 import org.example.tinder.ui.*
 import org.jetbrains.compose.resources.decodeToImageBitmap
-import kotlin.math.abs
-
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.delay
 
 val LocalTinderApi = staticCompositionLocalOf<TinderApi?> { null }
 
@@ -123,7 +109,9 @@ internal fun LivePhoto(
     }
 }
 
-private fun formatMessageTime(iso: String): String {
+internal fun formatMessageTime(iso: String): String {
+    val instant = runCatching { kotlin.time.Instant.parse(iso) }.getOrNull()
+    if (instant != null) return postTime(instant.toEpochMilliseconds())
     val timePart = iso.substringAfter('T', "")
     return if (timePart.length >= 5) timePart.substring(0, 5) else iso.take(10)
 }
@@ -132,92 +120,95 @@ private fun formatMessageTime(iso: String): String {
 fun LiveMessages(state: LiveState) {
     val selected = state.selected
     var search by remember { mutableStateOf("") }
-    var safety by remember { mutableStateOf(false) }
+    var safety by remember(selected?.id) { mutableStateOf(false) }
 
     if (selected == null) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                search,
-                { search = it },
-                Modifier.fillMaxWidth(),
-                placeholder = { Text("Rechercher une conversation") },
-                leadingIcon = { Glyph("search") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp)
-            )
-            if (state.conversations.isNotEmpty()) {
-                Text("Nouvelles connexions", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    state.conversations.take(10).forEach { conv ->
-                        Column(
-                            Modifier.width(68.dp).clickable(enabled = !state.busy) { state.open(conv) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            LivePhoto(
-                                conv.otherUser.primaryPhotoPath,
-                                conv.otherUser.displayName,
-                                Modifier.size(62.dp).clip(CircleShape)
-                            )
-                            Text(
-                                conv.otherUser.displayName,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            }
-            val filtered = state.conversations.filter { it.otherUser.displayName.contains(search, true) }
-            if (filtered.isEmpty()) {
-                EmptyState(
-                    if (search.isNotBlank()) "Aucun résultat" else "Aucune conversation",
-                    if (search.isNotBlank()) "Essayez un autre prénom." else "Vos conversations apparaîtront ici."
+        val filtered = state.conversations.filter { it.otherUser.displayName.contains(search, true) }
+        LazyColumn(
+            Modifier.fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                VField(
+                    search,
+                    { search = it },
+                    Modifier.fillMaxWidth(),
+                    label = { Text(t("Rechercher", "Search")) },
+                    leadingIcon = { Glyph("search") },
+                    singleLine = true
                 )
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(filtered, key = { it.id }) { conversation ->
-                    Surface(
-                        onClick = { if (!state.busy) state.open(conversation) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface
+            if (state.conversations.isNotEmpty()) {
+                item {
+                    Text(t("Nouvelles connexions", "New connections"), style = MaterialTheme.typography.titleLarge)
+                }
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            LivePhoto(
-                                conversation.otherUser.primaryPhotoPath,
-                                conversation.otherUser.displayName,
-                                Modifier.size(56.dp).clip(CircleShape)
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        conversation.otherUser.displayName,
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    conversation.lastMessageAt?.let { ts ->
-                                        Text(
-                                            formatMessageTime(ts),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+                        state.conversations.take(10).forEach { conversation ->
+                            val other = conversation.otherUser
+                            Column(
+                                Modifier.width(88.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !state.busy) { state.open(conversation) }
+                                    .padding(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LivePhoto(other.primaryPhotoPath, other.displayName, Modifier.size(56.dp), avatarSize = 56.dp)
                                 Text(
-                                    conversation.lastMessage ?: "Commencer la conversation",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    other.displayName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(top = 12.dp))
+                }
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    EmptyState(
+                        if (search.isNotBlank()) t("Aucun résultat", "No results") else t("Aucune conversation", "No conversations"),
+                        if (search.isNotBlank()) t("Essaie un autre prénom.", "Try another name.")
+                        else t("Tes conversations apparaîtront ici.", "Your conversations will appear here.")
+                    )
+                }
+            }
+            items(filtered, key = { it.id }) { conversation ->
+                val other = conversation.otherUser
+                Surface(
+                    onClick = { state.open(conversation) },
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LivePhoto(other.primaryPhotoPath, other.displayName, Modifier.size(56.dp), avatarSize = 56.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(other.displayName, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (sharedPostId(conversation.lastMessage) != null) t("Publication partagée", "Shared post")
+                                else conversation.lastMessage ?: t("Démarrer la conversation", "Start a conversation"),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            conversation.lastMessageAt?.let { time ->
+                                Text(
+                                    formatMessageTime(time),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -227,153 +218,225 @@ fun LiveMessages(state: LiveState) {
                 }
             }
         }
-    } else {
-        val listState=rememberLazyListState()
-        LaunchedEffect(selected.id) {
-            while(true) {
-                val visible=listState.layoutInfo.visibleItemsInfo.map {it.key.toString()}.toSet()
-                state.markVisibleRead(selected.id,visible)
-                kotlinx.coroutines.delay(1500)
+        return
+    }
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected.id) {
+        while (true) {
+            val visible = listState.layoutInfo.visibleItemsInfo.map { it.key.toString() }.toSet()
+            state.markVisibleRead(selected.id, visible)
+            delay(1500)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconAction("back", t("Retour", "Back"), { state.selected = null })
+                    val other = selected.otherUser
+                    LivePhoto(other.primaryPhotoPath, other.displayName, Modifier.size(56.dp), avatarSize = 56.dp)
+                    Text(
+                        other.displayName,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Glyph("lock", modifier = Modifier.size(20.dp))
+                        Text(
+                            t("Conversation privée", "Private chat"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VTextButton({ safety = true }) { Text(t("Sécurité", "Safety")) }
+                }
             }
         }
-        Column(Modifier.fillMaxSize().imePadding()) {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        HorizontalDivider()
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            state = listState,
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(state.messages[selected.id].orEmpty(), key = { it.id }) { message ->
+                val outgoing = message.senderId == state.api.session?.uid
+                val time = formatMessageTime(message.sentAt)
+                val bubbleShape = RoundedCornerShape(
+                    topStart = 14.dp,
+                    topEnd = 14.dp,
+                    bottomStart = if (outgoing) 14.dp else 4.dp,
+                    bottomEnd = if (outgoing) 4.dp else 14.dp
+                )
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconAction("back", "Retour", { state.selected = null })
-                    LivePhoto(
-                        selected.otherUser.primaryPhotoPath,
-                        selected.otherUser.displayName,
-                        Modifier.size(40.dp).clip(CircleShape)
+                    val postId = if (message.messageType == "TEXT") sharedPostId(message.content) else null
+                    if (postId != null) SharedPostLink(state, postId)
+                    else Text(
+                        if (message.messageType == "TEXT") message.content else t("Pièce jointe", "Attachment"),
+                        Modifier.padding(
+                            start = if (outgoing) 24.dp else 0.dp,
+                            end = if (outgoing) 0.dp else 24.dp
+                        ).widthIn(max = 320.dp).clip(bubbleShape)
+                            .background(if (outgoing) MaterialTheme.vibe.sent else MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (outgoing) MaterialTheme.vibe.onSent else MaterialTheme.colorScheme.onSurface
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            selected.otherUser.displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "Actualisation automatique",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconAction("more", "Sécurité", { safety = true })
-                }
-            }
-            LazyColumn(
-                Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp),
-                state=listState,
-                reverseLayout = true,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(state.messages[selected.id].orEmpty(), key = { it.id }) { message ->
-                    val outgoing = message.senderId == state.api.session?.uid
-                    val bubbleShape = RoundedCornerShape(
-                        topStart = 12.dp,
-                        topEnd = 12.dp,
-                        bottomStart = if (outgoing) 12.dp else 4.dp,
-                        bottomEnd = if (outgoing) 4.dp else 12.dp
-                    )
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start
-                    ) {
-                        Text(
-                            if (message.messageType == "TEXT") message.content else "Pièce jointe",
-                            Modifier.widthIn(max = 320.dp)
-                                .clip(bubbleShape)
-                                .background(if (outgoing) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, bubbleShape)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            if (outgoing) {
-                                if (message.readAt != null) "Lu · ${formatMessageTime(message.sentAt)}" else "Envoyé · ${formatMessageTime(message.sentAt)}"
-                            } else {
-                                formatMessageTime(message.sentAt)
-                            },
-                            Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            state.failed[selected.id]?.let { pending ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     Text(
-                        if (state.busy) "Envoi en cours…" else "Envoi non confirmé : ${pending.content.take(60)}",
-                        Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        when {
+                            !outgoing -> time
+                            message.readAt != null -> t("Lu · $time", "Read · $time")
+                            else -> t("Envoyé · $time", "Sent · $time")
+                        },
+                        Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton({ state.send(selected.id, true) }, enabled = !state.busy) { Text("Réessayer") }
                 }
             }
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+        }
+        state.failed[selected.id]?.let { pending ->
+            val snippet = pending.content.take(60)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        state.drafts[selected.id].orEmpty(),
-                        { state.drafts[selected.id] = it.take(2000) },
-                        Modifier.weight(1f),
-                        placeholder = { Text("Votre message…") },
-                        shape = RoundedCornerShape(10.dp),
-                        maxLines = 4,
-                        enabled = !state.busy
+                    if (state.busy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Glyph("info", MaterialTheme.colorScheme.error, Modifier.size(20.dp))
+                    }
+                    Text(
+                        if (state.busy) t("Envoi en cours…", "Sending…")
+                        else t("Envoi non confirmé : $snippet", "Couldn’t confirm delivery: $snippet"),
+                        color = if (state.busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
                     )
-                    FilledIconButton(
-                        { state.send(selected.id) },
-                        Modifier.size(48.dp),
-                        enabled = !state.busy && !state.drafts[selected.id].isNullOrBlank() && state.failed[selected.id] == null
-                    ) { Glyph("send", MaterialTheme.colorScheme.onPrimary) }
                 }
+                VTextButton({ state.send(selected.id, true) }, enabled = !state.busy) { Text(t("Réessayer", "Try again")) }
+            }
+        }
+        HorizontalDivider()
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VField(
+                    state.drafts[selected.id].orEmpty(),
+                    { state.drafts[selected.id] = it.take(2000) },
+                    Modifier.weight(1f),
+                    label = { Text(t("Ton message", "Your message")) },
+                    maxLines = 4,
+                    enabled = !state.busy
+                )
+                val sendLabel = t("Envoyer le message", "Send message")
+                VButton(
+                    { state.send(selected.id) },
+                    Modifier.width(52.dp).semantics { contentDescription = sendLabel },
+                    enabled = !state.busy && !state.drafts[selected.id].isNullOrBlank() && state.failed[selected.id] == null,
+                    contentPadding = PaddingValues(0.dp)
+                ) { Glyph("send", LocalContentColor.current) }
             }
         }
     }
-    if (safety && selected != null) {
+    if (safety) {
         LiveSafety(state, selected.otherUser.uid, selected.otherUser.displayName) { safety = false }
     }
 }
 
 @Composable
 internal fun LiveSafety(state: LiveState, uid: String, name: String, dismiss: () -> Unit) {
-    var action by remember { mutableStateOf<String?>(null) }
-    var reason by remember { mutableStateOf("Comportement inapproprié") }
-    var details by remember { mutableStateOf("") }
-    AppDialog("Sécurité · $name", { if (!state.busy) dismiss() }) {
+    var action by remember(uid) { mutableStateOf<String?>(null) }
+    var reason by remember(uid) { mutableStateOf<String?>(null) }
+    var details by remember(uid) { mutableStateOf("") }
+    val reportReason = reason ?: t("Comportement inapproprié", "Inappropriate behavior")
+    val currentAction = action
+    val hasConnection = state.conversations.any { it.otherUser.uid == uid }
+    val title = when (currentAction) {
+        "report" -> t("Signaler ce profil", "Report this profile")
+        "block" -> t("Bloquer ce profil", "Block this profile")
+        "unmatch" -> t("Retirer la connexion", "Remove connection")
+        else -> t("Sécurité", "Safety")
+    }
+    AppDialog(title, { if (!state.busy) dismiss() }) {
         Feedback(state)
-        if (action == null) {
-            OutlinedButton({ action = "report" }, Modifier.fillMaxWidth()) { Text("Signaler") }
-            OutlinedButton({ action = "block" }, Modifier.fillMaxWidth()) { Text("Bloquer") }
-            if (state.conversations.any { it.otherUser.uid == uid }) {
-                OutlinedButton({ action = "unmatch" }, Modifier.fillMaxWidth()) { Text("Retirer la connexion") }
+        if (currentAction == null) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            VOutlinedButton({ action = "report" }, Modifier.fillMaxWidth(), enabled = !state.busy) {
+                Text(t("Signaler", "Report"))
+            }
+            VTextButton({ action = "block" }, Modifier.fillMaxWidth(), enabled = !state.busy, destructive = true) {
+                Text(t("Bloquer", "Block"))
+            }
+            if (hasConnection) {
+                VTextButton({ action = "unmatch" }, Modifier.fillMaxWidth(), enabled = !state.busy) {
+                    Text(t("Retirer la connexion", "Remove connection"))
+                }
             }
         } else {
-            if (action == "report") {
-                OutlinedTextField(reason, { reason = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Motif") })
-                OutlinedTextField(details, { details = it.take(if(state.api.isVibely) 390 else 1000) }, Modifier.fillMaxWidth(), label = { Text("Détails facultatifs") })
-                Text("Votre signalement sera transmis pour examen.")
+            if (currentAction == "report") {
+                Text(t("Ton signalement sera transmis à la modération.", "The moderation team will receive your report."))
+                VField(
+                    reportReason, { reason = it.take(100) }, Modifier.fillMaxWidth(),
+                    enabled = !state.busy, label = { Text(t("Motif", "Reason")) }
+                )
+                VField(
+                    details, { details = it.take(if (state.api.isVibely) 390 else 1000) }, Modifier.fillMaxWidth(),
+                    enabled = !state.busy, label = { Text(t("Détails facultatifs", "Optional details")) }
+                )
             } else {
-                Text(if (action == "block") "Bloquer $name ? Vous ne pourrez plus échanger de messages."
-                     else "Retirer votre connexion avec $name ? Vous perdrez tous les deux l’accès à la conversation.")
+                Text(
+                    if (currentAction == "block") t(
+                        "Bloquer $name ? Vous ne pourrez plus échanger de messages.",
+                        "Block $name? You won’t be able to message each other."
+                    ) else t(
+                        "Retirer ta connexion avec $name ? Vous perdrez tous les deux l’accès à la conversation.",
+                        "Remove your connection with $name? You’ll both lose access to the conversation."
+                    )
+                )
             }
-            PrimaryButton("Confirmer", Modifier.fillMaxWidth(), enabled = !state.busy && reason.isNotBlank()) {
-                state.safety(uid, action!!, reason, details, dismiss)
+            VButton(
+                { state.safety(uid, currentAction, reportReason, details, dismiss) },
+                Modifier.fillMaxWidth(),
+                enabled = !state.busy && reportReason.isNotBlank(),
+                destructive = currentAction != "report"
+            ) {
+                Text(
+                    when (currentAction) {
+                        "report" -> t("Envoyer le signalement", "Send report")
+                        "block" -> t("Bloquer", "Block")
+                        else -> t("Retirer", "Remove")
+                    }
+                )
             }
-            TextButton({ action = null }, Modifier.fillMaxWidth(), enabled = !state.busy) { Text("Annuler") }
+            VTextButton({ action = null }, Modifier.fillMaxWidth(), enabled = !state.busy) {
+                Text(t("Annuler", "Cancel"))
+            }
         }
     }
 }
