@@ -1,0 +1,5 @@
+<resources>
+    <style name="VibelyLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#6C4CF1</item>
+    </style>
+</resources>
