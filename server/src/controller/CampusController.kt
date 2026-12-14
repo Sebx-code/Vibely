@@ -151,5 +151,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         get("/conversations/{id}/messages") { call.respond(service.messages(call.actor(),call.id())) }
         post("/conversations/{id}/messages") { call.respond(HttpStatusCode.Created,service.send(call.actor(),call.id(),call.receive())) }
         put("/conversations/{id}/messages/{mid}/read") { service.read(call.actor(),call.id(),call.id("mid")); call.done() }
+        get("/notifications") { call.respond(service.notifications(call.actor())) }
+        put("/notifications/read") { service.markNoticesRead(call.actor(),call.receive()); call.done() }
     }
 }

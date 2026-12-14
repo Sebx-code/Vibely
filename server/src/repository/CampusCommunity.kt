@@ -12,10 +12,13 @@ internal fun CampusQueries.circles() = rows("""
 
 internal fun CampusQueries.createCircle(id: UUID, name: String, description: String) {
     write("insert into private.circles(id,name,description) values(?,?,?)",id,name,description)
-    write("insert into private.circle_members values(?,?,'OWNER')",id,uid)
+    write("insert into private.circle_members(circle_id,user_id,role) values(?,?,'OWNER')",id,uid)
 }
 internal fun CampusQueries.invite(id: UUID, user: UUID) =
-    write("insert into private.circle_members values(?,?,'INVITED')",id,user)
+    write("""
+        insert into private.circle_members(circle_id,user_id,role,invited_by,invitation_id,invited_at)
+        values(?,?,'INVITED',?,gen_random_uuid(),now())
+    """,id,user,uid)
 internal fun CampusQueries.accept(id: UUID) =
     write("update private.circle_members set role='MEMBER' where circle_id=? and user_id=? and role='INVITED'",id,uid)
 
@@ -57,7 +60,7 @@ internal fun CampusQueries.publish(id: UUID, circle: UUID?, text: String, image:
 }
 internal fun CampusQueries.reaction(id: UUID) {
     if (write("delete from private.post_reactions where post_id=? and user_id=?",id,uid)==0)
-        write("insert into private.post_reactions values(?,?)",id,uid)
+        write("insert into private.post_reactions(post_id,user_id) values(?,?)",id,uid)
 }
 internal fun CampusQueries.comments(id: UUID) = rows("""
     select c.id,a.name,c.body,c.created_at from private.comments c join private.profiles a on a.id=c.author_id

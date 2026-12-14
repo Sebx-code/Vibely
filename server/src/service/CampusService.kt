@@ -216,6 +216,19 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         send(id,body.content.trim(),key).also { if(it.content!=body.content.trim()) conflict() }
     }
     suspend fun read(actor: UUID,id: UUID,message: UUID) = participant(actor) { requireChat(id); if(read(id,message)!=1) absent() }
+    suspend fun notifications(actor: UUID) = participant(actor) {
+        if (!inboxActive()) denied()
+        notifications()
+    }
+    suspend fun markNoticesRead(actor: UUID, request: ReadNotices) = participant(actor) {
+        if (!inboxActive()) denied()
+        require(request.ids.size in 1..50)
+        val ids = request.ids.mapTo(mutableSetOf()) { id ->
+            UUID.fromString(id).also { require(it.toString().equals(id, ignoreCase = true)) }
+        }
+        require(ids.size == request.ids.size)
+        markNoticesRead(ids)
+    }
     suspend fun overview(actor: UUID) = admin(actor) { overview() }
     suspend fun audit(actor: UUID) = admin(actor) { audit() }
     suspend fun reports(actor: UUID) = admin(actor) { reports() }

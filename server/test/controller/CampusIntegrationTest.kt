@@ -10,6 +10,7 @@ import kotlin.test.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
+import org.example.tinder.api.ActivityNotice
 import org.example.tinder.api.CircleDto
 import org.example.tinder.api.CommunityPost
 import org.example.tinder.api.MessageResponse
@@ -21,6 +22,161 @@ import org.example.tinder.server.campusModule
 class CampusIntegrationTest {
     private val url = System.getenv("VIBELY_TEST_DB_URL")
     private val password = System.getenv("VIBELY_TEST_DB_PASSWORD")
+
+    @Test fun inboxListsOnlyLiveActivityAndReadMarkersBelongToTheirRecipient() {
+        assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
+        val recipient = UUID.randomUUID()
+        val contact = UUID.randomUUID()
+        val outsider = UUID.randomUUID()
+        val reader = UUID.randomUUID()
+        val accounts = listOf(recipient, contact, outsider, reader).joinToString(",") { "'$it'" }
+        fun write(sql: String) {
+            DriverManager.getConnection(url, "postgres", password).use { db ->
+                db.createStatement().use { it.executeUpdate(sql) }
+            }
+        }
+        write("insert into auth.users(id) select unnest(array[$accounts]::uuid[])")
+        write("""
+            insert into private.profiles(id,name,birth_date) values
+            ('$recipient','Destinataire','2000-01-01'),('$contact','Contact','2000-01-01'),
+            ('$outsider','Autre membre','2000-01-01'),('$reader','Lecteur','2000-01-01')
+        """.trimIndent())
+        write("""
+            insert into private.verifications(user_id,status,kind,expires_at)
+            select id,'VERIFIED','AGE',now()+interval '1 year'
+            from private.profiles where id in ('$recipient','$contact','$outsider')
+        """.trimIndent())
+        val database = CampusDatabase(requireNotNull(url), "postgres", requireNotNull(password))
+        var createdCircle: UUID? = null
+        try {
+            testApplication {
+                application { campusModule(database, FakeCampusGateway()) }
+                suspend fun request(method: HttpMethod, path: String, actor: UUID? = recipient, body: String? = null) =
+                    client.request(path) {
+                        this.method = method
+                        if (actor != null) header(HttpHeaders.Authorization, "Bearer $actor")
+                        if (body != null) { contentType(ContentType.Application.Json); setBody(body) }
+                    }
+                suspend fun notices(actor: UUID = recipient): List<ActivityNotice> {
+                    val response = request(HttpMethod.Get, "/api/notifications", actor)
+                    assertEquals(HttpStatusCode.OK, response.status)
+                    assertEquals("private, no-store", response.headers[HttpHeaders.CacheControl])
+                    return Json.decodeFromString(response.bodyAsText())
+                }
+                suspend fun read(vararg ids: String, actor: UUID? = recipient) =
+                    request(HttpMethod.Put, "/api/notifications/read", actor, buildJsonObject {
+                        put("ids", JsonArray(ids.map { JsonPrimitive(it) }))
+                    }.toString()).status
+                suspend fun noContent(method: HttpMethod, path: String, actor: UUID = recipient, body: String? = null) {
+                    assertEquals(HttpStatusCode.NoContent, request(method, path, actor, body).status)
+                }
+                suspend fun publish(path: String): CommunityPost {
+                    val response = request(HttpMethod.Post, path, body = """{"text":"Texte publié"}""")
+                    assertEquals(HttpStatusCode.Created, response.status)
+                    return Json.decodeFromString(response.bodyAsText())
+                }
+
+                assertEquals(HttpStatusCode.Unauthorized, request(HttpMethod.Get, "/api/notifications", null).status)
+                assertEquals(HttpStatusCode.Unauthorized, read(UUID.randomUUID().toString(), actor = null))
+                assertEquals(HttpStatusCode.Forbidden, request(HttpMethod.Get, "/api/notifications", reader).status)
+                assertEquals(HttpStatusCode.Forbidden, read(UUID.randomUUID().toString(), actor = reader))
+                assertEquals(HttpStatusCode.BadRequest, read())
+                assertEquals(HttpStatusCode.BadRequest, read("1-2-3-4-5"))
+                assertEquals(HttpStatusCode.BadRequest, read(*Array(51) { UUID.randomUUID().toString() }))
+                assertTrue(notices().isEmpty())
+
+                noContent(HttpMethod.Post, "/api/friends/$recipient", contact)
+                val friend = notices().single()
+                assertEquals("FRIEND", friend.kind)
+                assertEquals(contact.toString(), friend.targetId)
+                assertEquals("Contact", friend.actorName)
+                assertFalse(friend.read)
+                assertEquals(HttpStatusCode.BadRequest, read(friend.id, friend.id.uppercase()))
+                assertEquals(HttpStatusCode.NoContent, read(friend.id, actor = outsider))
+                assertTrue(notices(outsider).isEmpty())
+                assertFalse(notices().single().read)
+                repeat(2) { assertEquals(HttpStatusCode.NoContent, read(friend.id)) }
+                assertEquals(friend.copy(read = true), notices().single())
+                noContent(HttpMethod.Post, "/api/friends/$contact/accept")
+                assertTrue(notices().isEmpty())
+
+                val conversations = request(HttpMethod.Get, "/api/conversations")
+                assertEquals(HttpStatusCode.OK, conversations.status)
+                val conversationId = Json.parseToJsonElement(conversations.bodyAsText()).jsonArray
+                    .single().jsonObject.getValue("id").jsonPrimitive.content
+                val messages = "/api/conversations/$conversationId/messages"
+                suspend fun send(sender: UUID, key: String): MessageResponse {
+                    val response = request(HttpMethod.Post, messages, sender, """{"content":"Corps confidentiel","clientMessageId":"$key"}""")
+                    assertEquals(HttpStatusCode.Created, response.status)
+                    return Json.decodeFromString(response.bodyAsText())
+                }
+                send(contact, "inbox-first")
+                val latest = send(contact, "inbox-latest")
+                send(recipient, "inbox-outgoing")
+                val message = notices().single()
+                assertEquals("MESSAGE", message.kind)
+                assertEquals(latest.id, message.id)
+                assertEquals(conversationId, message.targetId)
+                assertEquals("Contact", message.actorName)
+                val response = request(HttpMethod.Get, "/api/notifications")
+                val inboxJson = response.bodyAsText()
+                assertFalse(inboxJson.contains("Corps confidentiel"))
+                assertEquals(setOf("id", "kind", "targetId", "actorName", "createdAt", "read"),
+                    Json.parseToJsonElement(inboxJson).jsonArray.single().jsonObject.keys)
+                assertEquals(HttpStatusCode.NoContent, read(message.id))
+                assertTrue(notices().single().read)
+                val chat = request(HttpMethod.Get, messages)
+                assertEquals(HttpStatusCode.OK, chat.status)
+                assertNull(Json.decodeFromString<List<MessageResponse>>(chat.bodyAsText()).single { it.id == latest.id }.readAt)
+                noContent(HttpMethod.Put, "$messages/${latest.id}/read")
+                assertTrue(notices().isEmpty())
+
+                val circle = request(HttpMethod.Post, "/api/circles", contact, """{"name":"Cercle inbox"}""")
+                assertEquals(HttpStatusCode.Created, circle.status)
+                val circleId = Json.decodeFromString<CircleDto>(circle.bodyAsText()).id
+                createdCircle = UUID.fromString(circleId)
+                noContent(HttpMethod.Post, "/api/circles/$circleId/invite/$recipient", contact)
+                val invite = notices().single()
+                assertEquals("CIRCLE", invite.kind)
+                assertEquals(circleId, invite.targetId)
+                assertEquals("Cercle inbox", invite.actorName)
+                noContent(HttpMethod.Post, "/api/circles/$circleId/accept")
+                assertTrue(notices().isEmpty())
+
+                val publicPost = publish("/api/feed")
+                val circlePost = publish("/api/circles/$circleId/feed")
+                for (id in listOf(publicPost.id, circlePost.id)) {
+                    noContent(HttpMethod.Post, "/api/feed/$id/reaction", contact)
+                    noContent(HttpMethod.Post, "/api/feed/$id/comments", contact, """{"text":"Commentaire confidentiel"}""")
+                    noContent(HttpMethod.Post, "/api/feed/$id/reaction")
+                    noContent(HttpMethod.Post, "/api/feed/$id/comments", body = """{"text":"Moi-même"}""")
+                }
+                noContent(HttpMethod.Post, "/api/friends/$recipient", outsider)
+                val activity = notices()
+                assertEquals(setOf("REACTION", "COMMENT", "FRIEND"), activity.map { it.kind }.toSet())
+                assertEquals(3, activity.size)
+                assertEquals(activity.map { it.createdAt }.sortedDescending(), activity.map { it.createdAt })
+                assertTrue(activity.all { it.createdAt > 0 })
+                assertTrue(activity.filter { it.kind != "FRIEND" }.all { it.targetId == publicPost.id && it.actorName == "Contact" })
+                assertFalse(request(HttpMethod.Get, "/api/notifications").bodyAsText().contains("Commentaire confidentiel"))
+                noContent(HttpMethod.Put, "/api/users/me", contact, """{"isActive":false}""")
+                assertEquals(HttpStatusCode.Forbidden, request(HttpMethod.Get, "/api/notifications", contact).status)
+                assertEquals("FRIEND", notices().single().kind)
+                noContent(HttpMethod.Put, "/api/users/me", contact, """{"isActive":true}""")
+                assertEquals(3, notices().size)
+                write("update public.posts set hidden=true where id='${UUID.fromString(publicPost.id)}'")
+                assertEquals("FRIEND", notices().single().kind)
+                send(contact, "inbox-after")
+                assertEquals(setOf("MESSAGE", "FRIEND"), notices().map { it.kind }.toSet())
+                noContent(HttpMethod.Post, "/api/blocks", contact, """{"blockedId":"$recipient"}""")
+                assertEquals("FRIEND", notices().single().kind)
+            }
+        } finally {
+            database.close()
+            createdCircle?.let { write("delete from private.circles where id='$it'") }
+            write("delete from auth.users where id in ($accounts)")
+        }
+    }
 
     @Test fun savedPostsArePrivateAndSharedLinksRecheckPublicVisibility() {
         assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
