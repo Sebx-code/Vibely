@@ -5,6 +5,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.*
+import org.example.tinder.live.LocalDeviceAlerts
 
 fun ViewController() = ComposeUIViewController {
     var reduced by remember { mutableStateOf(UIAccessibilityIsReduceMotionEnabled()) }
@@ -20,5 +21,12 @@ fun ViewController() = ComposeUIViewController {
             center.removeObserver(colors)
         }
     }
-    VibelyApp(reduceMotion = reduced, highContrast = contrast)
+    val alerts = remember { IosAlerts() }
+    DisposableEffect(alerts) {
+        alerts.attach()
+        onDispose { alerts.detach() }
+    }
+    CompositionLocalProvider(LocalDeviceAlerts provides alerts) {
+        VibelyApp(reduceMotion = reduced, highContrast = contrast)
+    }
 }

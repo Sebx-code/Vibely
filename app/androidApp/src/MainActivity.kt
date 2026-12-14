@@ -1,6 +1,9 @@
 package org.example.tinder
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import org.example.tinder.live.LocalDeviceAlerts
 import android.app.UiModeManager
 import android.os.Build
 import androidx.compose.runtime.getValue
@@ -14,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 
 class MainActivity : ComponentActivity() {
+    private val alerts = AndroidAlerts(this)
     private var highContrast by mutableStateOf(false)
 
     override fun onResume() {
@@ -23,14 +27,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == AndroidAlerts.OPEN_INBOX) alerts.openRequested = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && intent.action == AndroidAlerts.OPEN_INBOX) alerts.openRequested = true
         setContent {
-            VibelyApp(highContrast = highContrast) { dark ->
-                val bars = WindowCompat.getInsetsController(window, window.decorView)
-                bars.isAppearanceLightStatusBars = !dark
-                bars.isAppearanceLightNavigationBars = !dark
+            CompositionLocalProvider(LocalDeviceAlerts provides alerts) {
+                VibelyApp(highContrast = highContrast) { dark ->
+                    val bars = WindowCompat.getInsetsController(window, window.decorView)
+                    bars.isAppearanceLightStatusBars = !dark
+                    bars.isAppearanceLightNavigationBars = !dark
+                }
             }
         }
     }
