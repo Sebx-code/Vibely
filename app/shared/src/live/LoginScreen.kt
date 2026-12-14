@@ -17,12 +17,12 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import org.example.tinder.resources.*
-import org.example.tinder.ui.ActionButton
-import org.example.tinder.ui.Brand
+import org.example.tinder.ui.*
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-internal fun LoginScreen(state: LiveState) {
+internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () -> Unit) {
+    val en = LocalEnglish.current
     var signup by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -34,26 +34,26 @@ internal fun LoginScreen(state: LiveState) {
         var replacement by remember { mutableStateOf("") }
         fun cancelCode() { state.waitingForConfirmation=false; recovery=false; state.error=null; state.notice=null }
         AlertDialog(onDismissRequest = { if (!state.busy) cancelCode() },
-            title = { Text(if (recovery) "Nouveau mot de passe" else "Confirmez votre adresse") },
+            title = { Text(if (recovery) t("Nouveau mot de passe", "New password") else t("Confirme ton adresse", "Confirm your email")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text("Saisissez le code à six chiffres envoyé à $email.")
-                    OutlinedTextField(code, { code=it.filter(Char::isDigit).take(6) }, label={Text("Code reçu")},
+                    Text(t("Entre le code à six chiffres envoyé à $email.", "Enter the six-digit code sent to $email."))
+                    VField(code, { code=it.filter(Char::isDigit).take(6) }, label={Text(t("Code reçu", "Email code"))},
                         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
-                    if (recovery) OutlinedTextField(replacement, { replacement=it }, label={Text("Nouveau mot de passe")},
+                    if (recovery) VField(replacement, { replacement=it }, label={Text(t("Nouveau mot de passe", "New password"))},
                         visualTransformation=PasswordVisualTransformation(),singleLine=true)
-                    state.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+                    state.error?.let { Notice(it, Tone.Error) }
                 }
             },
-            dismissButton = { TextButton({ cancelCode() },enabled = !state.busy) { Text("Annuler") } },
-            confirmButton = { TextButton(enabled=!state.busy && code.length==6 && (!recovery || replacement.length>=6),
+            dismissButton = { VTextButton({ cancelCode() },enabled = !state.busy) { Text(t("Annuler", "Cancel")) } },
+            confirmButton = { VTextButton(enabled=!state.busy && code.length==6 && (!recovery || replacement.length>=6),
                 onClick={ state.action {
                     state.api.confirmCode(email,code,replacement.takeIf { recovery })
                     cancelCode()
                     signup=false
                     password=""
-                    state.notice="Vous pouvez maintenant vous connecter."
-                } }) { Text("Confirmer") } })
+                    state.notice=if (en) "You can sign in now." else "Tu peux maintenant te connecter."
+                } }) { Text(t("Confirmer", "Confirm")) } })
     }
     val focus = LocalFocusManager.current
     val canSubmit = !state.busy && email.contains('@') && password.length >= 6
@@ -80,7 +80,7 @@ internal fun LoginScreen(state: LiveState) {
                     AuthPhoto(signup, Modifier.fillMaxWidth().weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Your campus. Your people. Your vibe.",
+                            t("Les bons plans dans le fil, les délires entre potes.", "Good plans in the feed, good vibes with your people."),
                             style = MaterialTheme.typography.headlineMedium
                         )
                     }
@@ -94,70 +94,83 @@ internal fun LoginScreen(state: LiveState) {
                 verticalArrangement = if (wide) Arrangement.Center else Arrangement.Top
             ) {
                 Column(Modifier.widthIn(max = 400.dp).fillMaxWidth()) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (!wide) Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { Brand() }
+                        VTextButton(onClick = LocalSwitchLanguage.current) {
+                            Text(t("English", "Français"), style = MaterialTheme.typography.labelMedium)
+                        }
+                        VTextButton(onClick = onToggleDark) {
+                            Text(t("Thème · $themeLabel", "Theme · $themeLabel"), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     if (!wide) {
-                        Brand()
                         if (!keyboardVisible) {
                             Spacer(Modifier.height(20.dp))
-                            AuthPhoto(signup, Modifier.fillMaxWidth().height(photoHeight), compact = true)
+                            AuthPhoto(signup, Modifier.fillMaxWidth().heightIn(min = photoHeight), compact = true)
                         }
                         Spacer(Modifier.height(24.dp))
                     }
                     Text(
-                        if (signup) "Créer un compte" else "Se connecter",
+                        if (signup) t("Créer un compte", "Create an account") else t("Se connecter", "Sign in"),
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        if (signup) "Votre profil se construit à l’étape suivante."
-                        else "Retrouvez votre campus, vos cercles et vos messages.",
+                        if (signup) t("Tu as entre 18 et 35 ans ? Crée ton profil et découvre le fil.", "Aged 18 to 35? Create your profile and explore the feed.")
+                        else t("Retrouve tes potes et les dernières histoires du fil.", "Catch up with friends and the latest stories."),
                         Modifier.padding(top = 8.dp, bottom = 24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    OutlinedTextField(
+                    VField(
                         email, { email = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Adresse e-mail") }, singleLine = true,
+                        label = { Text(t("Adresse e-mail", "Email address")) }, singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
                         enabled = !state.busy
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    VField(
                         password, { password = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Mot de passe") }, singleLine = true,
+                        label = { Text(t("Mot de passe", "Password")) }, singleLine = true,
                         shape = RoundedCornerShape(10.dp),
-                        supportingText = if (signup) ({ Text("6 caractères minimum") }) else null,
+                        supportingText = if (signup) ({ Text(t("6 caractères minimum", "At least 6 characters")) }) else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
-                            TextButton({ showPassword = !showPassword }) {
-                                Text(if (showPassword) "Masquer" else "Voir")
+                            VTextButton({ showPassword = !showPassword }) {
+                                Text(if (showPassword) t("Masquer", "Hide") else t("Voir", "Show"))
                             }
                         },
                         enabled = !state.busy
                     )
                     if (!signup) {
-                        TextButton(
+                        VTextButton(
                             {
                                 state.action {
+                                    if (!email.contains('@')) {
+                                        state.error = if (en) "Enter your email first." else "Entre ton adresse e-mail pour recevoir un code."
+                                        return@action
+                                    }
                                     state.api.resetPassword(email)
                                     recovery = state.api.isVibely
-                                    state.notice = "Si un compte est associé à cette adresse, vous recevrez un e-mail de récupération."
+                                    state.notice = if (en) "If this email belongs to an account, you’ll get a recovery email." else "Si un compte est associé à cette adresse, tu recevras un e-mail de récupération."
                                 }
                             },
                             Modifier.align(Alignment.End),
-                            enabled = !state.busy && email.contains('@')
-                        ) { Text("Mot de passe oublié ?") }
+                            enabled = !state.busy
+                        ) { Text(t("Mot de passe oublié ?", "Forgot password?")) }
                     }
                     Spacer(Modifier.height(16.dp))
                     Feedback(state)
                     ActionButton(
-                        if (signup) "Créer mon compte" else "Se connecter",
+                        if (signup) t("Créer mon compte", "Create my account") else t("Se connecter", "Sign in"),
                         Modifier.fillMaxWidth().padding(top = 8.dp),
                         enabled = canSubmit, loading = state.busy, onClick = submit
                     )
-                    TextButton(
+                    VTextButton(
                         {
                             signup = !signup
                             password = ""
@@ -168,10 +181,10 @@ internal fun LoginScreen(state: LiveState) {
                         Modifier.fillMaxWidth().padding(top = 12.dp),
                         enabled = !state.busy
                     ) {
-                        Text(if (signup) "Déjà un compte ? Se connecter" else "Pas encore de compte ? S’inscrire")
+                        Text(if (signup) t("Déjà un compte ? Se connecter", "Already have an account? Sign in") else t("Pas encore de compte ? S’inscrire", "New to Vibely? Sign up"))
                     }
                     if (signup) Text(
-                        "Réservé aux personnes de 18 ans et plus.",
+                        t("Tu pourras lire le fil tout de suite et vérifier ton âge pour participer.", "You can read the feed right away and verify your age to join in."),
                         Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -185,10 +198,10 @@ internal fun LoginScreen(state: LiveState) {
 @Composable
 private fun AuthPhoto(signup: Boolean, modifier: Modifier, compact: Boolean = false) {
     Surface(modifier = modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
-            Text("VIBELY / CAMPUS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.Center) {
+            Text(t("VIBELY / ENTRE POTES", "VIBELY / WITH FRIENDS"), style = MaterialTheme.eyebrow, color = MaterialTheme.vibe.link)
             Spacer(Modifier.height(8.dp))
-            Text(if (signup) "Trouvez votre place." else "Votre communauté vous attend.", style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+            Text(if (signup) t("Entre dans la bande.", "Join the crew.") else t("Quoi de neuf depuis hier ?", "What’s new since yesterday?"), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
         }
     }
 }

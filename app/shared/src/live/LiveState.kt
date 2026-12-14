@@ -12,6 +12,34 @@ import kotlin.random.Random
 class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     var saveData by mutableStateOf(false)
     var verification by mutableStateOf<VerificationState?>(null)
+    var showVerification by mutableStateOf(false)
+    val canParticipate get() = verification?.status == VerificationStatus.APPROVED
+    val canReadFeed get() = canParticipate || (api.isVibely && verification != null &&
+        verification?.status != VerificationStatus.SUSPENDED && verification?.status != VerificationStatus.OUT_OF_RANGE)
+
+    fun navigateTo(target: Destination) {
+        if (target == Destination.Feed || target == Destination.Profile || canParticipate) {
+            destination = target
+        } else showVerification = true
+    }
+
+    suspend fun checkPendingReview() {
+        if (busy || !authenticated || verification?.status != VerificationStatus.PENDING) return
+        val version = revision
+        val updated = try { api.verification() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) {
+            if (version == revision && api.session == null) authenticated = false
+            return
+        }
+        if (version != revision || updated.status == VerificationStatus.PENDING) return
+        action {
+            loadAccount()
+            if (canParticipate) notice = api.copy("Âge vérifié ! Tu peux maintenant publier, commenter et liker.", "Age verified! You can now post, comment and like.")
+        }
+    }
+    var actionFailures by mutableIntStateOf(0)
+        private set
     var feed by mutableStateOf<List<CommunityPost>>(emptyList())
     var accountDeletionPending by mutableStateOf(false)
     var profileDraft: ProfileDraft? = null
@@ -43,11 +71,13 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         revision++;busy=true;error=null;notice=null
         scope.launch {
             try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
+                actionFailures++
                 if(e is ApiFailure && e.code=="account_deleting") accountDeletionPending=true
                 error = when (e) {
                     is ApiFailure -> e.message
-                    is IllegalArgumentException -> "Impossible de traiter ces informations. Vérifiez votre saisie et réessayez."
-                    else -> "Connexion impossible. Vérifiez votre connexion Internet et réessayez."
+                    is IllegalArgumentException -> api.copy("Vérifie ta saisie et réessaie.", "Check what you entered and try again.")
+                    is kotlinx.io.IOException -> api.copy("Impossible de joindre Vibely. Réessaie dans un instant.", "Can't reach Vibely. Try again in a moment.")
+                    else -> api.copy("Une erreur est survenue. Réessaie dans un instant.", "Something went wrong. Try again.")
                 }
                 if(api.session==null) authenticated=false
             } finally {busy=false}
@@ -61,7 +91,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             return@action
         }
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
-        verification=null;feed=emptyList();destination=Destination.Feed
+        verification=null;showVerification=false;feed=emptyList();destination=Destination.Feed
         me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null
         drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
         authenticated=true
@@ -82,7 +112,17 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             if(e.status==404) {needsProfile=true;return} else throw e
         }
         verification = api.verification()
-        if (verification?.status != StudentStatus.APPROVED) return
+        if (!canParticipate) {
+            if (destination != Destination.Profile) destination = Destination.Feed
+            profiles = emptyList()
+            conversations = emptyList()
+            selected = null
+            messages.clear()
+        } else showVerification = false
+        if (!canReadFeed) {
+            feed = emptyList()
+            return
+        }
         val failures=mutableListOf<String>()
         suspend fun section(label: String, work: suspend ()->Unit) {
             try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
@@ -91,9 +131,11 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             }
         }
         section("Fil") {feed = api.feed()}
-        section("Découverte") {loadDiscovery()}
-        section("Conversations") {conversations=api.conversations()}
-        if(failures.isNotEmpty()) error="Chargement incomplet : ${failures.joinToString()}. Réessayez avec Actualiser."
+        if (canParticipate) {
+            section("Découverte") {loadDiscovery()}
+            section("Conversations") {conversations=api.conversations()}
+        }
+        if(failures.isNotEmpty()) error=api.copy("Chargement incomplet : ${failures.joinToString()}. Appuie sur Actualiser.", "Some sections couldn’t load. Tap Refresh to try again.")
     }
     suspend fun loadDiscovery(append: Boolean=false) {
         val query=recommendationQuery
@@ -152,7 +194,7 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             }
         } catch(e: CancellationException) {throw e} catch(e: Exception) {
             if(busy || revision!=version) return
-            error=if(e is ApiFailure) e.message else "Actualisation interrompue. Nouvelle tentative automatique dans quelques secondes."
+            error=if(e is ApiFailure) e.message else api.copy("Actualisation interrompue. Nouvelle tentative automatique dans quelques secondes.", "Couldn’t refresh. We’ll retry in a few seconds.")
             if(e is ApiFailure && e.status in listOf(403,404,409)) selected=null
             if(api.session==null) authenticated=false
         }
@@ -165,14 +207,18 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         }
         failed[conversationId]=request
         val response=api.send(conversationId,request)
-        messages[conversationId]=(listOf(response)+messages[conversationId].orEmpty()).distinctBy {it.id}
+        recordMessage(conversationId, response)
         failed.remove(conversationId)
         if(drafts[conversationId]?.trim()==request.content) drafts[conversationId]=""
+    }
+    private fun recordMessage(conversationId: String, response: MessageResponse) {
+        messages[conversationId]=(listOf(response)+messages[conversationId].orEmpty()).distinctBy {it.id}
         conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
     }
     fun signOut() {
         revision++
         verification = null
+        showVerification = false
         feed = emptyList()
         destination = Destination.Feed
         category = null
@@ -188,7 +234,10 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     suspend fun markVisibleRead(conversationId: String, visibleIds: Set<String>) {
         val incoming=messages[conversationId].orEmpty().filter {it.id in visibleIds && it.senderId!=api.session?.uid && it.readAt==null && it.id !in readReceipts}
         for(message in incoming) {
-            try {api.markRead(conversationId,message.id);readReceipts+=message.id}
+            try {
+                api.markRead(conversationId, message.id)
+                readReceipts += message.id
+            }
             catch(e: CancellationException) {throw e}
             catch(_: Exception) {return} // Retry on the next visibility/poll tick.
         }
@@ -206,10 +255,14 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
             if(selected?.otherUser?.uid==uid) selected=null
         }
         notice = when (action) {
-            "report" -> "Signalement transmis."
-            "block" -> "Profil bloqué."
-            else -> "Connexion retirée."
+            "report" -> api.copy("Signalement transmis.", "Report sent.")
+            "block" -> api.copy("Profil bloqué.", "Profile blocked.")
+            else -> api.copy("Connexion retirée.", "Connection removed.")
         }
         done()
+        if (action == "block" && api.isVibely) {
+            feed = emptyList()
+            feed = api.feed()
+        }
     }
 }

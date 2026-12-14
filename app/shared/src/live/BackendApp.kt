@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -33,25 +36,28 @@ fun BackendApp(
     val scope = rememberCoroutineScope()
     val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey, useVibely = platformAuthEmulatorUrl() == null)) }
     val state = remember { LiveState(api, scope) }
+    ErrorFeedback(state.actionFailures)
+    val english = LocalEnglish.current
+    SideEffect { api.english = english }
     DisposableEffect(api) { onDispose { api.close() } }
     CompositionLocalProvider(LocalTinderApi provides api) {
         val stage = when {
             !state.authenticated -> "login"
             state.needsProfile -> "create_profile"
-            state.me == null -> "loading"
-            state.verification?.status != org.example.tinder.api.StudentStatus.APPROVED -> "verification"
+            state.me == null || state.verification == null -> "loading"
+            !state.canReadFeed -> "verification"
             else -> "shell"
         }
         AnimatedContent(
             targetState = stage,
             transitionSpec = {
-                fadeIn(tween(if (reducedMotion) 0 else 220)) togetherWith
-                    fadeOut(tween(if (reducedMotion) 0 else 180))
+                fadeIn(tween(if (reducedMotion) QuickFade else 300, easing = EnterEasing)) togetherWith
+                    fadeOut(tween(if (reducedMotion) QuickFade else 200, easing = FastOutLinearInEasing))
             },
             label = "backendStage"
         ) { current ->
             when (current) {
-                "login" -> LoginScreen(state)
+                "login" -> LoginScreen(state, themeLabel, onToggleDark)
                 "create_profile" -> AccountEditor(state, true)
                 "verification" -> VerificationScreen(state)
                 "loading" -> Box(
@@ -65,13 +71,13 @@ fun BackendApp(
                     ) {
                         Brand()
                         Feedback(state)
-                        if(state.accountDeletionPending) PrimaryButton("Terminer la suppression",enabled=!state.busy) {
+                        if(state.accountDeletionPending) PrimaryButton(t("Terminer la suppression", "Finish deleting my account"),enabled=!state.busy) {
                             state.action {state.api.deleteAccount();state.signOut()}
                         }
-                        ActionButton("Charger mon profil", Modifier.fillMaxWidth(), enabled = !state.busy, loading = state.busy) {
+                        ActionButton(t("Charger mon profil", "Load my profile"), Modifier.fillMaxWidth(), enabled = !state.busy, loading = state.busy) {
                             state.action { state.loadAccount() }
                         }
-                        TextButton(state::signOut, enabled = !state.busy) { Text("Déconnexion") }
+                        VTextButton(state::signOut, enabled = !state.busy) { Text(t("Déconnexion", "Sign out")) }
                     }
                 }
                 else -> LiveShell(state, dark, themeLabel, onToggleDark, reducedMotion, state::signOut)
@@ -82,37 +88,20 @@ fun BackendApp(
 
 @Composable
 internal fun Feedback(state: LiveState) {
-    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = TinderColors.Primary)
-    state.error?.let { msg ->
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                msg,
-                Modifier.padding(12.dp),
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-    state.notice?.let { msg ->
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                msg,
-                Modifier.padding(12.dp),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = MaterialTheme.typography.bodyMedium
-            )
+    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    state.error?.let { Notice(it, Tone.Error) }
+    state.notice?.let { message ->
+        Notice(message, Tone.Success)
+        val timeout = androidx.compose.ui.platform.LocalAccessibilityManager.current
+            ?.calculateRecommendedTimeoutMillis(4000L, containsIcons = true, containsText = true) ?: 4000L
+        LaunchedEffect(message, timeout) {
+            delay(timeout)
+            if (state.notice == message) state.notice = null
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LiveShell(
     state: LiveState,
@@ -126,6 +115,19 @@ private fun LiveShell(
     var help by remember { mutableStateOf(false) }
 
     if (help) HelpScreen(state) { help = false }
+    if (state.showVerification && !state.canParticipate) {
+        ModalBottomSheet(onDismissRequest = { state.showVerification = false },
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            containerColor = MaterialTheme.colorScheme.surface) {
+            VerificationScreen(state)
+        }
+    }
+    LaunchedEffect(state.verification?.status) {
+        while (state.verification?.status == org.example.tinder.api.VerificationStatus.PENDING) {
+            delay(15000)
+            state.checkPendingReview()
+        }
+    }
     LaunchedEffect(state.destination, state.selected?.id) {
         if (state.destination == Destination.Messages) {
             while (true) {
@@ -167,29 +169,7 @@ private fun LiveShell(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
                     if (!wide && !chatting && !keyboardOpen) {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                            listOf(Destination.Feed, Destination.Explore, Destination.Create, Destination.Circles, Destination.Messages).forEach { dest ->
-                                val selected = state.destination == dest
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { state.destination = dest },
-                                    icon = {
-                                        Glyph(
-                                            dest.name,
-                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            dest.fr,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                )
-                            }
-                        }
+                        BottomTabs(state)
                     }
                 }
             ) { padding ->
@@ -203,27 +183,26 @@ private fun LiveShell(
                                 if (!wide && state.destination == Destination.Feed) {
                                     Box(Modifier.weight(1f)) { Brand() }
                                 } else {
-                                    Text(
-                                        state.destination.fr,
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Text(state.destination.label(), Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleLarge)
                                 }
-                                TextButton({ state.destination = Destination.Profile }) { Text("Profil") }
-                                TextButton({ help = true }) { Text("Aide") }
-                                IconAction("rewind", "Actualiser", { state.action { state.loadAccount() } })
+                                if (!wide) IconAction("Profile", t("Profil", "Profile"), { state.destination = Destination.Profile })
+                                IconAction("rewind", t("Actualiser", "Refresh"), { state.action { state.loadAccount() } })
                                 if (!wide) {
                                     Box {
                                         IconAction("more", "Options", { menu = true })
                                         DropdownMenu(menu, { menu = false }) {
+                                            val toggleLanguage = LocalSwitchLanguage.current
+                                            DropdownMenuItem(text = { Text(t("Aide", "Help")) },
+                                                onClick = { menu = false; help = true })
+                                            DropdownMenuItem(text = { Text(t("English", "Français")) },
+                                                onClick = { menu = false; toggleLanguage() })
                                             DropdownMenuItem(
-                                                text = { Text("Thème : $themeLabel (changer)") },
+                                                text = { Text(t("Thème · $themeLabel", "Theme · $themeLabel")) },
                                                 onClick = { onToggleDark(); menu = false }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Déconnexion") },
+                                                text = { Text(t("Déconnexion", "Sign out")) },
                                                 enabled = !state.busy,
                                                 onClick = { menu = false; signOut() }
                                             )
@@ -237,7 +216,7 @@ private fun LiveShell(
 
                     Feedback(state)
 
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).tabEntry(state.destination)) {
                         when (state.destination) {
                             Destination.Feed -> CommunityFeed(state)
                             Destination.Discovery, Destination.Explore -> VibelyExplore(state)
@@ -287,7 +266,7 @@ private fun LiveSidebar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LivePhoto(myPhoto, state.me?.displayName ?: "Moi", Modifier.size(44.dp).clip(CircleShape))
+                LivePhoto(myPhoto, state.me?.displayName ?: t("Moi", "Me"), Modifier.size(44.dp).clip(CircleShape), avatarSize = 44.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
                         state.me?.displayName.orEmpty(),
@@ -296,7 +275,7 @@ private fun LiveSidebar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "Mon profil",
+                        t("Mon profil", "My profile"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -309,7 +288,7 @@ private fun LiveSidebar(
             listOf(Destination.Feed, Destination.Explore, Destination.Create, Destination.Circles, Destination.Messages).forEach { dest ->
                 val selected = state.destination == dest
                 Surface(
-                    onClick = { state.destination = dest },
+                    onClick = { state.navigateTo(dest) },
                     shape = RoundedCornerShape(10.dp),
                     color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
                     modifier = Modifier.fillMaxWidth()
@@ -324,7 +303,7 @@ private fun LiveSidebar(
                             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            dest.fr,
+                            dest.label(),
                             Modifier.weight(1f),
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -332,9 +311,9 @@ private fun LiveSidebar(
                         if (dest == Destination.Messages && state.conversations.isNotEmpty()) {
                             Text(
                                 "${state.conversations.size}",
-                                Modifier.background(TinderColors.Primary, CircleShape)
+                                Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
                                     .padding(horizontal = 7.dp, vertical = 2.dp),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -346,7 +325,7 @@ private fun LiveSidebar(
         if (state.conversations.isNotEmpty()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Text(
-                "Vos conversations",
+                t("Tes discussions", "Your chats"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -363,7 +342,7 @@ private fun LiveSidebar(
                         LivePhoto(
                             conv.otherUser.primaryPhotoPath,
                             conv.otherUser.displayName,
-                            Modifier.size(52.dp).clip(CircleShape)
+                            Modifier.size(56.dp).clip(CircleShape), avatarSize = 56.dp
                         )
                         Text(
                             conv.otherUser.displayName,
@@ -378,15 +357,61 @@ private fun LiveSidebar(
 
         Spacer(Modifier.weight(1f))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onHelp) { Text("Assistant") }
-            TextButton(onToggleDark) { Text("Thème : $themeLabel") }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            VTextButton(onHelp) { Text(t("Aide", "Help")) }
+            VTextButton(onToggleDark) { Text(t("Thème · $themeLabel", "Theme · $themeLabel")) }
         }
-        OutlinedButton(
+        VTextButton(LocalSwitchLanguage.current) { Text(t("English", "Français")) }
+        VOutlinedButton(
             onSignOut,
             enabled = !state.busy,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp)
-        ) { Text("Déconnexion") }
+        ) { Text(t("Déconnexion", "Sign out")) }
+    }
+}
+
+@Composable
+private fun BottomTabs(state: LiveState) {
+    val tabs = listOf(Destination.Feed, Destination.Explore, Destination.Create, Destination.Circles, Destination.Messages)
+    val c = MaterialTheme.colorScheme
+    val scale = LocalDensity.current.fontScale
+    Surface(color = c.surface) {
+        Column {
+            HorizontalDivider(color = c.outlineVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Keep all five actions reachable even with large system text.
+                val largeText = maxWidth < 350.dp * scale
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth().selectableGroup()) {
+                        tabs.forEach { tab ->
+                            val current = state.destination == tab
+                            val label = tab.label()
+                            val ink = if (current) c.primary else c.onSurfaceVariant
+                            Column(
+                                Modifier.weight(1f).heightIn(min = if (largeText) 56.dp else 80.dp)
+                                    .selectable(current, role = Role.Tab) { state.navigateTo(tab) }
+                                    .semantics { if (largeText) contentDescription = label },
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
+                                    .background(if (current) MaterialTheme.vibe.selection else Color.Transparent, CircleShape),
+                                    contentAlignment = Alignment.Center) {
+                                    Glyph(tab.name, ink, filled = current)
+                                }
+                                if (!largeText) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(label, color = ink, style = MaterialTheme.typography.labelMedium,
+                                        textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                    if (largeText) Text(state.destination.label(), Modifier.padding(bottom = 4.dp),
+                        style = MaterialTheme.typography.labelMedium, color = c.primary)
+                }
+            }
+        }
     }
 }

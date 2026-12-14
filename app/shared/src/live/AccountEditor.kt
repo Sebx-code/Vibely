@@ -9,8 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import org.example.tinder.api.*
@@ -20,14 +22,20 @@ import org.example.tinder.data.rememberPhotoPicker
 import org.example.tinder.ui.*
 import kotlin.time.Clock
 
-private val defaultInterestCatalog = listOf(
-    "Musique", "Voyages", "Sport", "Café", "Art", "Nature",
-    "Cinéma", "Cuisine", "Photographie", "Lecture", "Sorties", "Jeux vidéo"
+internal val defaultInterestCatalog = mapOf(
+    "Musique" to "Music", "Voyages" to "Travel", "Sport" to "Sports",
+    "Café" to "Coffee", "Art" to "Art", "Nature" to "Nature",
+    "Cinéma" to "Movies", "Cuisine" to "Cooking", "Photographie" to "Photography",
+    "Lecture" to "Reading", "Sorties" to "Going out", "Jeux vidéo" to "Video games"
 )
 
 private val monthNamesFr = listOf(
     "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
     "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
+)
+private val monthNamesEn = listOf(
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
 )
 
 private val genderOptions = listOf("Femme", "Homme", "Non-binaire")
@@ -70,17 +78,28 @@ fun AccountEditor(state: LiveState, create: Boolean) {
 
     val lat = if (clearLoc) null else city?.latitude ?: me?.latitude
     val lon = if (clearLoc) null else city?.longitude ?: me?.longitude
-    val todayEpochDays = Clock.System.now().epochSeconds / 86400
-    val birthValid = !create || isAdultBirthDate(birth, todayEpochDays)
+    val todayEpochDays = (Clock.System.now().epochSeconds + 3600) / 86400 // Douala, UTC+1
+    val birthValid = !create || isEligibleBirthDate(birth, todayEpochDays)
     val pendingCitySearch = cityQuery.isNotBlank() && cityQuery != city?.label
     val valid = name.trim().length in 2..60 && (state.api.isVibely || gender.isNotBlank()) && birthValid && !pendingCitySearch
+    val english = LocalEnglish.current
+    val tooManyPhotos = t("Tu peux ajouter jusqu’à 6 photos.", "You can add up to 6 photos.")
+    val photoUploaded = t("Photo importée.", "Photo uploaded.")
+    val primaryPhotoChanged = t("Photo principale mise à jour.", "Main photo updated.")
+    val photoDeleted = t("Photo supprimée.", "Photo deleted.")
+    val photoError = t(
+        "Choisis une image JPEG, PNG ou WebP de 5 Mo maximum, puis réessaie.",
+        "Choose a JPEG, PNG or WebP image up to 5 MB and try again."
+    )
+    val profileSaved = t("Profil enregistré.", "Profile saved.")
+    val interestLimit = t("Maximum 20 centres d’intérêt de 80 caractères.", "Use up to 20 interests of 80 characters each.")
 
     val pickPhoto = rememberPhotoPicker(
         onPicked = { picked ->
-            if (picked == null) return@rememberPhotoPicker
+            if (picked == null || state.busy) return@rememberPhotoPicker
             val photos = state.me?.photos.orEmpty()
             if (photos.size >= 6) {
-                state.error = "Maximum 6 photos autorisées."
+                state.error = tooManyPhotos
                 return@rememberPhotoPicker
             }
             uploadingPhoto = true
@@ -89,49 +108,111 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     val nextOrder = (photos.maxOfOrNull { it.displayOrder } ?: -1) + 1
                     state.api.uploadPhoto(picked.bytes, picked.mimeType, nextOrder, photos.isEmpty())
                     state.me = state.api.me()
-                    state.notice = "Photo importée avec succès."
+                    state.notice = photoUploaded
                 } finally {
                     uploadingPhoto = false
                 }
             }
         },
-        onError = { msg -> state.error = msg }
+        onError = { msg -> state.error = if (english && state.api.isVibely) photoError else msg }
     )
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val page = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    Box(if (create) page.safeDrawingPadding() else page, contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxSize().imePadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                if (create) "Compléter votre profil" else "Mon profil et préférences",
-                style = MaterialTheme.typography.headlineMedium
-            )
             if (create) {
-                Text(
-                    "18 ans minimum. Votre date exacte et vos coordonnées précises restent privées.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(t("Fais les présentations", "Introduce yourself"), style = MaterialTheme.typography.headlineMedium)
+                ProfileInfo(
+                    "shield",
+                    t("Vibely est réservé aux 18–35 ans.", "Vibely is for people aged 18–35."),
+                    t(
+                        "Indique la date de ton justificatif pour confirmer que tu as l’âge requis. Elle reste privée et tu ne pourras plus la modifier.",
+                        "Enter the date on your ID to confirm you’re eligible. It stays private and you won’t be able to change it."
+                    )
                 )
                 Feedback(state)
+            } else {
+                val avatarName = me?.displayName ?: name
+                val primaryPhoto = me?.photos?.firstOrNull { it.isPrimary } ?: me?.photos?.firstOrNull()
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LivePhoto(primaryPhoto?.storagePath, avatarName, Modifier.size(96.dp), avatarSize = 96.dp)
+                    Text(avatarName, style = MaterialTheme.typography.headlineMedium)
+                }
             }
 
-            // ---- Section 1 : Identité ----
-            SectionCard("Identité") {
-                OutlinedTextField(
+            if (!create && state.api.isVibely) {
+                SectionCard(t("Confidentialité et données", "Privacy and data")) {
+                    ProfileInfo(
+                        "lock",
+                        t("Date de naissance privée", "Private date of birth"),
+                        t("Ta date de naissance exacte reste privée.", "Your exact date of birth stays private.")
+                    )
+                    if (!state.canParticipate) {
+                        VOutlinedButton({ state.showVerification = true }, Modifier.fillMaxWidth()) {
+                            Text(
+                                if (state.verification?.status == VerificationStatus.PENDING) {
+                                    t("Suivre ma vérification", "Check verification status")
+                                } else {
+                                    t("Vérifier mon âge", "Verify my age")
+                                }
+                            )
+                        }
+                    }
+                    val dataSaverLabel = t("Économie de données", "Data saver")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(dataSaverLabel, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                t(
+                                    "Charge les photos du fil à la demande et masque les images dans Explorer pour cette session.",
+                                    "Load feed photos on demand and hide Explore images for this session."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        VSwitch(
+                            state.saveData, { state.saveData = it },
+                            Modifier.semantics { contentDescription = dataSaverLabel }
+                        )
+                    }
+                    VTextButton(
+                        { deleteAccount = true }, Modifier.fillMaxWidth(),
+                        enabled = !state.busy, destructive = true
+                    ) {
+                        Text(t("Supprimer mon compte", "Delete my account"))
+                    }
+                }
+            }
+
+            SectionCard(t("Identité", "Identity")) {
+                VField(
                     name,
                     { name = it.take(100); saved = false },
                     Modifier.fillMaxWidth(),
                     enabled = !state.busy,
-                    label = { Text("Prénom") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    label = { Text(t("Prénom", "First name")) },
+                    singleLine = true
                 )
 
                 if (create) {
-                    Text("Date de naissance (18+ requis)", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                    Text(t("Date de naissance", "Date of birth"), style = MaterialTheme.typography.titleMedium)
+                    val singleColumn = LocalDensity.current.fontScale > 1.3f
+                    val invalidDate = birthDay.isNotBlank() && birth.length == 10 && !birthValid
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = if (singleColumn) 1 else 3,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        VField(
                             birthDay,
                             {
                                 val digits = it.filter(Char::isDigit).take(2)
@@ -140,17 +221,16 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                             },
                             Modifier.weight(1f),
                             enabled = !state.busy,
-                            label = { Text("Jour") },
-                            placeholder = { Text("JJ") },
+                            label = { Text(t("Jour", "Day")) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp)
+                            isError = invalidDate,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                         MonthSelect(birthMonth, !state.busy, Modifier.weight(1.4f)) { m ->
                             birthMonth = m
                             syncBirthDate()
                         }
-                        OutlinedTextField(
+                        VField(
                             birthYear,
                             {
                                 val digits = it.filter(Char::isDigit).take(4)
@@ -159,19 +239,24 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                             },
                             Modifier.weight(1.2f),
                             enabled = !state.busy,
-                            label = { Text("Année") },
-                            placeholder = { Text("AAAA") },
+                            label = { Text(t("Année", "Year")) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp)
+                            isError = invalidDate,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                     }
-                    if (birth.length == 10 && !birthValid) {
-                        Text(
-                            "Vous devez avoir au moins 18 ans avec une date valide.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    if (invalidDate) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Glyph("info", MaterialTheme.colorScheme.error, Modifier.size(20.dp))
+                            Text(
+                                t(
+                                    "Vérifie ta date de naissance. Tu dois avoir entre 18 et 35 ans inclus.",
+                                    "Check your date of birth. You must be aged 18 to 35, inclusive."
+                                ),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
                 }
 
@@ -180,32 +265,32 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                 }
 
                 if (!state.api.isVibely) {
-                Text("Profils à voir en priorité", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    if (interestedGenders.isEmpty()) "Tout le monde" else interestedGenders.joinToString(", "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = interestedGenders.isEmpty(),
-                        onClick = { interestedGenders.clear(); saved = false },
-                        enabled = !state.busy,
-                        label = { Text("Tout le monde") }
+                    Text("Profils à voir en priorité", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (interestedGenders.isEmpty()) "Tout le monde" else interestedGenders.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    genderOptions.forEach { g ->
-                        val isSelected = g in interestedGenders
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                if (isSelected) interestedGenders.remove(g) else interestedGenders.add(g)
-                                saved = false
-                            },
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VFilterChip(
+                            selected = interestedGenders.isEmpty(),
+                            onClick = { interestedGenders.clear(); saved = false },
                             enabled = !state.busy,
-                            label = { Text(g) }
+                            label = { Text("Tout le monde") }
                         )
+                        genderOptions.forEach { g ->
+                            val isSelected = g in interestedGenders
+                            VFilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    if (isSelected) interestedGenders.remove(g) else interestedGenders.add(g)
+                                    saved = false
+                                },
+                                enabled = !state.busy,
+                                label = { Text(g) }
+                            )
+                        }
                     }
-                }
                 }
             }
 
@@ -270,159 +355,95 @@ fun AccountEditor(state: LiveState, create: Boolean) {
 
             if (create) {
                 Text(
-                    "Vous pourrez ensuite ajouter vos photos et votre bio.",
+                    t("Tu pourras ajouter tes photos et ta bio plus tard.", "You can add photos and a bio later."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             if (!create) {
-                // ---- Section 2 : Photos (Grille 2x3 + Import appareil) ----
-                SectionCard("Mes photos (${me?.photos?.size ?: 0}/6)") {
+                val photos = me?.photos?.sortedWith(
+                    compareByDescending<PhotoResponse> { it.isPrimary }.thenBy { it.displayOrder }
+                ).orEmpty()
+                SectionCard(t("Mes photos (${photos.size}/6)", "My photos (${photos.size}/6)")) {
                     Text(
-                        "Importez jusqu’à 6 photos depuis votre appareil (JPEG, PNG, WebP, max 5 Mo). La photo principale s’affiche en premier.",
+                        t(
+                            "Ajoute jusqu’à 6 photos (JPEG, PNG ou WebP, 5 Mo max.). Ta photo principale s’affiche en premier.",
+                            "Add up to 6 photos (JPEG, PNG or WebP, up to 5 MB each). Your main photo appears first."
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (uploadingPhoto) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = TinderColors.Primary)
-                            Text("Import de la photo en cours…", style = MaterialTheme.typography.bodySmall)
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(t("Import en cours…", "Uploading…"), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
 
-                    val photos = me?.photos?.sortedWith(compareByDescending<PhotoResponse> { it.isPrimary }.thenBy { it.displayOrder }).orEmpty()
-                    val slotCount = (photos.size + 1).coerceAtMost(6)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (row in 0 until (slotCount + 2) / 3) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                for (col in 0 until 3) {
-                                    val slotIndex = row * 3 + col
-                                    if (slotIndex >= slotCount) {
-                                        Spacer(Modifier.weight(1f))
-                                        continue
+                    photos.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { photo ->
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    val shape = RoundedCornerShape(14.dp)
+                                    Box(
+                                        Modifier.fillMaxWidth().aspectRatio(0.9f)
+                                            .clip(shape)
+                                            .border(
+                                                if (photo.isPrimary) 2.dp else 1.dp,
+                                                if (photo.isPrimary) MaterialTheme.vibe.focus else MaterialTheme.colorScheme.outlineVariant,
+                                                shape
+                                            )
+                                    ) {
+                                        LivePhoto(photo.storagePath, name, Modifier.fillMaxSize())
+                                        val deleteLabel = t("Supprimer cette photo", "Delete this photo")
+                                        IconButton(
+                                            { deletePhoto = photo },
+                                            Modifier.align(Alignment.TopEnd).padding(4.dp).size(48.dp)
+                                                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                                .semantics { contentDescription = deleteLabel },
+                                            enabled = !state.busy
+                                        ) { Glyph("close", MaterialTheme.colorScheme.onSurface) }
                                     }
-                                    val photo = photos.getOrNull(slotIndex)
-                                    Box(Modifier.weight(1f).aspectRatio(0.76f)) {
-                                        if (photo != null) {
-                                            Box(
-                                                Modifier.fillMaxSize()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .border(
-                                                        width = if (photo.isPrimary) 2.5.dp else 1.dp,
-                                                        color = if (photo.isPrimary) TinderColors.Primary else MaterialTheme.colorScheme.outlineVariant,
-                                                        shape = RoundedCornerShape(12.dp)
-                                                    )
-                                            ) {
-                                                LivePhoto(photo.storagePath, name, Modifier.fillMaxSize())
-
-                                                // Delete button top-right
-                                                Surface(
-                                                    onClick = { if (!state.busy) deletePhoto = photo },
-                                                    shape = CircleShape,
-                                                    color = Color.Black.copy(alpha = 0.65f),
-                                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Glyph("close", Color.White, Modifier.size(14.dp))
-                                                    }
+                                    if (photo.isPrimary) {
+                                        Row(
+                                            Modifier.padding(vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Glyph("check", MaterialTheme.vibe.success, Modifier.size(20.dp))
+                                            Text(t("Photo principale", "Main photo"), style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    } else {
+                                        VTextButton(
+                                            onClick = {
+                                                state.action {
+                                                    state.api.setPrimaryPhoto(photo.id)
+                                                    state.me = state.api.me()
+                                                    state.notice = primaryPhotoChanged
                                                 }
-
-                                                // Primary badge or Set-as-primary pill at bottom
-                                                if (photo.isPrimary) {
-                                                    Text(
-                                                        "Principale",
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomStart)
-                                                            .padding(6.dp)
-                                                            .clip(RoundedCornerShape(12.dp))
-                                                            .background(TinderColors.Primary)
-                                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                                        color = Color.White,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                } else {
-                                                    Surface(
-                                                        onClick = {
-                                                            if (!state.busy) {
-                                                                state.action {
-                                                                    state.api.setPrimaryPhoto(photo.id)
-                                                                    state.me = state.api.me()
-                                                                    state.notice = "Photo principale mise à jour."
-                                                                }
-                                                            }
-                                                        },
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = Color.Black.copy(alpha = 0.65f),
-                                                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                                                    ) {
-                                                        Text(
-                                                            "★ Principale",
-                                                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                            color = Color.White,
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            val canAdd = slotIndex == photos.size && photos.size < 6 && !state.busy
-                                            Surface(
-                                                onClick = { if (canAdd) pickPhoto() },
-                                                enabled = canAdd,
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (canAdd) 0.7f else 0.35f),
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (canAdd) TinderColors.Primary.copy(alpha = 0.6f)
-                                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                                ),
-                                                modifier = Modifier.fillMaxSize()
-                                            ) {
-                                                Column(
-                                                    Modifier.fillMaxSize().padding(8.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.Center
-                                                ) {
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = if (canAdd) TinderColors.Primary else MaterialTheme.colorScheme.outlineVariant,
-                                                        modifier = Modifier.size(32.dp)
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            Text("+", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                                        }
-                                                    }
-                                                    if (canAdd) {
-                                                        Spacer(Modifier.height(6.dp))
-                                                        Text(
-                                                            "Importer",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = TinderColors.Primary,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            },
+                                            enabled = !state.busy
+                                        ) {
+                                            Text(t("Choisir comme principale", "Make main photo"))
                                         }
                                     }
                                 }
                             }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
 
                     if (photos.size < 6) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
+                            VOutlinedButton(
                                 onClick = { pickPhoto() },
                                 enabled = !state.busy,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) { Text("Importer une photo") }
+                                modifier = Modifier.weight(1f)
+                            ) { Text(t("Importer une photo", "Upload a photo")) }
                             if (!state.api.isVibely) TextButton(
                                 onClick = { showUrlInput = !showUrlInput },
                                 enabled = !state.busy
@@ -465,28 +486,26 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                     }
                 }
 
-                // ---- Section 3 : À propos et intérêts ----
-                SectionCard("À propos & Intérêts") {
-                    OutlinedTextField(
+                SectionCard(t("À propos", "About")) {
+                    VField(
                         bio,
                         { bio = it.take(500); saved = false },
                         Modifier.fillMaxWidth(),
                         enabled = !state.busy,
-                        label = { Text("Biographie") },
+                        label = { Text("Bio") },
                         minLines = 3,
-                        supportingText = { Text("${bio.length}/500") },
-                        shape = RoundedCornerShape(12.dp)
+                        supportingText = { Text("${bio.length}/500", style = MaterialTheme.typography.bodyMedium) }
                     )
 
                     Text(
-                        "Intérêts (${selectedInterests.size}/20)",
-                        style = MaterialTheme.typography.labelLarge
+                        t("Centres d’intérêt (${selectedInterests.size}/20)", "Interests (${selectedInterests.size}/20)"),
+                        style = MaterialTheme.typography.titleMedium
                     )
-                    val catalog = (defaultInterestCatalog + selectedInterests).distinct()
+                    val catalog = (defaultInterestCatalog.keys + selectedInterests).distinct()
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         catalog.forEach { interest ->
                             val active = interest in selectedInterests
-                            FilterChip(
+                            VFilterChip(
                                 selected = active,
                                 onClick = {
                                     if (active) {
@@ -498,25 +517,23 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                                     }
                                 },
                                 enabled = !state.busy,
-                                label = { Text(interest) }
+                                label = {
+                                    val label = if (english) defaultInterestCatalog[interest] ?: interest else interest
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                }
                             )
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VField(
                             customInterest,
                             { customInterest = it.take(48) },
-                            Modifier.weight(1f),
+                            Modifier.fillMaxWidth(),
                             enabled = !state.busy && selectedInterests.size < 20,
-                            label = { Text("Ajouter un intérêt") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
+                            label = { Text(t("Autre intérêt", "Another interest")) },
+                            singleLine = true
                         )
-                        OutlinedButton(
+                        VOutlinedButton(
                             onClick = {
                                 val cleaned = customInterest.trim()
                                 if (cleaned.isNotEmpty() && cleaned !in selectedInterests && selectedInterests.size < 20) {
@@ -525,145 +542,191 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                                     saved = false
                                 }
                             },
-                            enabled = !state.busy && customInterest.isNotBlank() && selectedInterests.size < 20,
-                            shape = RoundedCornerShape(10.dp)
-                        ) { Text("+ Ajouter") }
+                            enabled = !state.busy && customInterest.isNotBlank() && selectedInterests.size < 20
+                        ) { Text(t("Ajouter", "Add")) }
                     }
                 }
 
-                // ---- Section 4 : Préférences de découverte ----
-                SectionCard(if (state.api.isVibely) "Confidentialité et données" else "Préférences de découverte") {
-                    if (state.api.isVibely) {
+                if (!state.api.isVibely) {
+                    SectionCard("Préférences de découverte") {
+                        Text("Tranche d’âge : ${ageRange.start.toInt()}–${ageRange.endInclusive.toInt()} ans", style = MaterialTheme.typography.labelLarge)
+                        RangeSlider(
+                            ageRange,
+                            { ageRange = it; saved = false },
+                            valueRange = 18f..99f,
+                            steps = 80,
+                            enabled = !state.busy
+                        )
+                        Text("Distance souhaitée : ${distance.toInt()} km", style = MaterialTheme.typography.labelLarge)
+                        Slider(
+                            distance,
+                            { distance = it; saved = false },
+                            valueRange = 1f..200f,
+                            steps = 198,
+                            enabled = !state.busy
+                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Économie de données", style = MaterialTheme.typography.labelLarge)
-                                Text("Charger les photos du fil sur demande et masquer les images dans Explorer pour cette session.",
-                                    style = MaterialTheme.typography.bodySmall)
+                                Text("Visible dans la découverte", style = MaterialTheme.typography.labelLarge)
+                                Text("Désactive cette option pour mettre ton profil en pause.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(state.saveData, { state.saveData = it })
+                            VSwitch(visible, { visible = it; saved = false }, enabled = !state.busy)
                         }
-                    }
-                    if (!state.api.isVibely) {
-                    Text("Tranche d’âge : ${ageRange.start.toInt()}–${ageRange.endInclusive.toInt()} ans", style = MaterialTheme.typography.labelLarge)
-                    RangeSlider(
-                        ageRange,
-                        { ageRange = it; saved = false },
-                        valueRange = 18f..99f,
-                        steps = 80,
-                        enabled = !state.busy
-                    )
-                    Text("Distance souhaitée : ${distance.toInt()} km", style = MaterialTheme.typography.labelLarge)
-                    Slider(
-                        distance,
-                        { distance = it; saved = false },
-                        valueRange = 1f..200f,
-                        steps = 198,
-                        enabled = !state.busy
-                    )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Visible dans la découverte", style = MaterialTheme.typography.labelLarge)
-                            Text("Désactivez pour mettre votre profil en pause.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(visible, { visible = it; saved = false }, enabled = !state.busy)
                     }
                 }
-
-
             }
 
-            ActionButton(
-                text = if (create) "Créer mon profil" else if (saved) "Profil enregistré ✓" else "Enregistrer les modifications",
+            val loading = state.busy && !uploadingPhoto
+            VButton(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = valid && !state.busy && !saved,
-                loading = state.busy && !uploadingPhoto
-            ) {
-                val interests = selectedInterests.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-                val genders = interestedGenders.toList()
-                state.action {
-                    require(interests.size <= 20 && interests.all { it.length <= 80 }) { "Maximum 20 intérêts de 80 caractères." }
-                    if (create) {
-                        try {
-                            state.api.createProfile(
-                                CreateUserRequest(
-                                    name.trim(), birth, gender.ifBlank { null }, bio, lat, lon, genders,
-                                    ageRange.start.toInt(), ageRange.endInclusive.toInt(), distance.toInt()
+                onClick = {
+                    val interests = selectedInterests.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    val genders = interestedGenders.toList()
+                    state.action {
+                        require(interests.size <= 20 && interests.all { it.length <= 80 }) { interestLimit }
+                        if (create) {
+                            try {
+                                state.api.createProfile(
+                                    CreateUserRequest(
+                                        name.trim(), birth, gender.ifBlank { null }, bio, lat, lon, genders,
+                                        ageRange.start.toInt(), if (state.api.isVibely) 35 else ageRange.endInclusive.toInt(), distance.toInt()
+                                    )
                                 )
-                            )
-                        } catch (e: ApiFailure) {
-                            if (e.status != 409) throw e
-                            state.api.me()
+                            } catch (e: ApiFailure) {
+                                if (e.status != 409) throw e
+                                state.api.me()
+                            }
+                            state.me = state.api.me()
+                            state.needsProfile = false
                         }
-                        state.me = state.api.me()
-                        state.needsProfile = false
-                    }
-                    state.api.updateProfile(
-                        UpdateUserRequest(
-                            displayName = name.trim(),
-                            gender = gender.ifBlank { null },
-                            bio = bio,
-                            latitude = lat,
-                            longitude = lon,
-                            interestedIn = genders,
-                            minAge = ageRange.start.toInt(),
-                            maxAge = ageRange.endInclusive.toInt(),
-                            maxDistanceKm = distance.toInt(),
-                            clearLocation = clearLoc,
-                            isActive = visible
+                        state.api.updateProfile(
+                            UpdateUserRequest(
+                                displayName = name.trim(),
+                                gender = gender.ifBlank { null },
+                                bio = bio,
+                                latitude = lat,
+                                longitude = lon,
+                                interestedIn = genders,
+                                minAge = ageRange.start.toInt(),
+                                maxAge = if (state.api.isVibely) 35 else ageRange.endInclusive.toInt(),
+                                maxDistanceKm = distance.toInt(),
+                                clearLocation = clearLoc,
+                                isActive = visible
+                            )
                         )
-                    )
-                    state.api.interests(interests)
-                    state.me = state.api.me()
-                    saved = true
-                    clearLoc = false
-                    state.notice = "Profil enregistré."
-                    state.loadAccount()
+                        state.api.interests(interests)
+                        state.me = state.api.me()
+                        saved = true
+                        clearLoc = false
+                        state.notice = profileSaved
+                        state.loadAccount()
+                    }
                 }
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                if (saved) {
+                    Glyph("check", LocalContentColor.current, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    when {
+                        create -> t("Créer mon profil", "Create my profile")
+                        saved -> profileSaved
+                        else -> t("Enregistrer", "Save changes")
+                    },
+                    textAlign = TextAlign.Center
+                )
             }
 
             if (create) {
-                TextButton(
+                VTextButton(
                     state::signOut,
                     Modifier.fillMaxWidth(),
                     enabled = !state.busy
-                ) { Text("Déconnexion") }
+                ) { Text(t("Se déconnecter", "Sign out")) }
             }
-            if(!create) TextButton({deleteAccount=true},enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("Supprimer mon compte",color=MaterialTheme.colorScheme.error)}
+            if (!create && !state.api.isVibely) {
+                VTextButton({ deleteAccount = true }, Modifier.fillMaxWidth(), enabled = !state.busy, destructive = true) {
+                    Text("Supprimer mon compte")
+                }
+            }
             Spacer(Modifier.height(16.dp))
         }
     }
 
-    if(deleteAccount) AlertDialog(onDismissRequest={if(!state.busy) deleteAccount=false},
-        title={Text("Supprimer définitivement votre compte ?")},
-        text={Column {Text("Votre compte, vos photos et vos échanges seront supprimés. Cette action est irréversible.");Feedback(state)}},
-        confirmButton={TextButton({state.action {state.api.deleteAccount();state.signOut();deleteAccount=false}},enabled=!state.busy) {Text("Supprimer définitivement")}},
-        dismissButton={TextButton({deleteAccount=false},enabled=!state.busy) {Text("Annuler")}})
-    deletePhoto?.let { photo ->
+    if (deleteAccount) {
         AlertDialog(
-            onDismissRequest = { if (!state.busy) deletePhoto = null },
-            title = { Text("Supprimer cette photo ?") },
+            onDismissRequest = { if (!state.busy) deleteAccount = false },
+            modifier = Modifier.widthIn(max = 312.dp),
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(t("Supprimer ton compte ?", "Delete your account?")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Cette photo sera retirée de votre profil.")
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        t(
+                            "Ton compte, tes photos et tes échanges seront supprimés définitivement. Cette action est irréversible.",
+                            "Your account, photos and messages will be permanently deleted. This can’t be undone."
+                        )
+                    )
                     Feedback(state)
                 }
             },
             confirmButton = {
-                TextButton(
+                VButton(
+                    {
+                        state.action {
+                            state.api.deleteAccount()
+                            state.signOut()
+                            deleteAccount = false
+                        }
+                    },
+                    enabled = !state.busy,
+                    destructive = true
+                ) { Text(t("Supprimer", "Delete")) }
+            },
+            dismissButton = {
+                VTextButton({ deleteAccount = false }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
+            }
+        )
+    }
+    deletePhoto?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { if (!state.busy) deletePhoto = null },
+            modifier = Modifier.widthIn(max = 312.dp),
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(t("Supprimer cette photo ?", "Delete this photo?")) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(t("Cette photo sera retirée de ton profil.", "This photo will be removed from your profile."))
+                    Feedback(state)
+                }
+            },
+            confirmButton = {
+                VButton(
                     {
                         state.action {
                             state.api.deletePhoto(photo.id)
                             state.me = state.api.me()
                             deletePhoto = null
-                            state.notice = "Photo supprimée."
+                            state.notice = photoDeleted
                         }
                     },
-                    enabled = !state.busy
-                ) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                    enabled = !state.busy,
+                    destructive = true
+                ) { Text(t("Supprimer", "Delete")) }
             },
             dismissButton = {
-                TextButton({ deletePhoto = null }, enabled = !state.busy) { Text("Annuler") }
+                VTextButton({ deletePhoto = null }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
             }
         )
     }
@@ -671,33 +734,57 @@ fun AccountEditor(state: LiveState, create: Boolean) {
 
 @Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HorizontalDivider(Modifier.padding(bottom = 8.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        content()
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = VibeShape.card,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ProfileInfo(icon: String, title: String, description: String) {
+    val colors = MaterialTheme.vibe
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.infoContainer,
+        contentColor = colors.onInfo
+    ) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Glyph(icon, colors.onInfo)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(description, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
 @Composable
 private fun MonthSelect(selectedMonth: Int, enabled: Boolean, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val monthNames = if (LocalEnglish.current) monthNamesEn else monthNamesFr
+    val fieldLabel = t("Mois", "Month")
+    val selection = monthNames.getOrNull(selectedMonth - 1) ?: fieldLabel
     Box(modifier) {
-        OutlinedButton(
+        VOutlinedButton(
             { expanded = true },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .semantics { contentDescription = "$fieldLabel, $selection" },
+            shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Text(
-                monthNamesFr.getOrElse(selectedMonth - 1) { "Mois" },
-                Modifier.weight(1f),
-                maxLines = 1
-            )
-            Text("▾")
+            Text(selection, Modifier.weight(1f))
         }
         DropdownMenu(expanded && enabled, onDismissRequest = { expanded = false }) {
-            monthNamesFr.forEachIndexed { idx, label ->
+            monthNames.forEachIndexed { idx, label ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { onSelect(idx + 1); expanded = false })
             }
         }

@@ -12,7 +12,43 @@ import org.example.tinder.live.LiveState
 import org.example.tinder.ui.Destination
 
 class StudentVerificationTest {
-    @Test fun reviewUnlocksFeedInTheSameMobileSession() = runBlocking {
+    @Test fun vibelyShowsFeedAndPromptsOnlyForParticipation() = runBlocking {
+        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true),
+            HttpClient(MockEngine { error("Navigation must not send requests") }))
+        try {
+            val state = LiveState(api, this)
+            assertFalse(state.canReadFeed)
+            for (status in listOf(StudentStatus.UNVERIFIED, StudentStatus.PENDING,
+                StudentStatus.REJECTED, StudentStatus.EXPIRED)) {
+                state.verification = VerificationState(status)
+                assertTrue(state.canReadFeed)
+                assertFalse(state.canParticipate)
+                state.navigateTo(Destination.Profile)
+                assertEquals(Destination.Profile, state.destination)
+                state.navigateTo(Destination.Feed)
+                assertFalse(state.showVerification)
+                for (destination in listOf(Destination.Create, Destination.Explore,
+                    Destination.Circles, Destination.Messages)) {
+                    state.navigateTo(destination)
+                    assertEquals(Destination.Feed, state.destination)
+                    assertTrue(state.showVerification)
+                    state.showVerification = false
+                }
+            }
+            state.verification = VerificationState(StudentStatus.OUT_OF_RANGE)
+            assertFalse(state.canReadFeed)
+            assertFalse(state.canParticipate)
+            state.verification = VerificationState(StudentStatus.SUSPENDED)
+            assertFalse(state.canReadFeed)
+            state.verification = VerificationState(StudentStatus.APPROVED)
+            assertTrue(state.canParticipate)
+            state.navigateTo(Destination.Create)
+            assertEquals(Destination.Create, state.destination)
+            assertFalse(state.showVerification)
+        } finally { api.close() }
+    }
+
+    @Test fun legacyFirebaseReviewUnlocksFeedInTheSameMobileSession() = runBlocking {
         var status = StudentStatus.UNVERIFIED
         var fetchedFeed = 0
         val profile = UserProfileResponse("me","Anna","2000-01-01","Femme","",null,null,emptyList(),18,99,50,true,false)

@@ -4,8 +4,8 @@ enum class Destination(val fr: String) {
     Feed("Accueil"), Discovery("Découverte"), Explore("Explorer"), Create("Créer"), Circles("Cercles"), Messages("Messages"), Profile("Profil")
 }
 
-/** Gregorian date validation and 18th-birthday comparison, without platform date APIs. */
-fun isAdultBirthDate(value: String, todayEpochDays: Long): Boolean {
+/** Gregorian date validation and 18–35 eligibility, without platform date APIs. */
+fun isEligibleBirthDate(value: String, todayEpochDays: Long): Boolean {
     val parts=value.split('-').map {it.toIntOrNull() ?: return false}
     if(parts.size!=3) return false
     val (year,month,day)=parts
@@ -14,7 +14,7 @@ fun isAdultBirthDate(value: String, todayEpochDays: Long): Boolean {
     val lengths=listOf(31,if(leap(year)) 29 else 28,31,30,31,30,31,31,30,31,30,31)
     if(day !in 1..lengths[month-1]) return false
     // A leap-day birthday reaches adulthood on March 1 in a non-leap year.
-    return epochDays(year+18,month,day)<=todayEpochDays
+    return epochDays(year+18,month,day)<=todayEpochDays && todayEpochDays<epochDays(year+36,month,day)
 }
 fun epochDays(year: Int, month: Int, day: Int): Long {
     val y=year-if(month<=2) 1 else 0

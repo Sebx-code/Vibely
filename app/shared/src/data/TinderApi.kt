@@ -107,11 +107,11 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         firebase("sendOobCode", buildJsonObject {put("requestType","PASSWORD_RESET");put("email",email.trim())})
     }
     private suspend fun token(rejected: String? = null): String = refreshMutex.withLock {
-        val current = session ?: throw ApiFailure(401,"Reconnectez-vous pour continuer.")
+        val current = session ?: throw ApiFailure(401,copy("Reconnectez-vous pour continuer.", "Sign in again to continue."))
         if (current.expiresAt > now()+60 && (rejected == null || current.idToken != rejected)) return@withLock current.idToken
         campus?.let {
             val updated = it.refresh()
-            if (session !== current) throw ApiFailure(401, "Session expirée.")
+            if (session !== current) throw ApiFailure(401, copy("Session expirée.", "Session expired."))
             session = updated
             return@withLock updated.idToken
         }
@@ -132,6 +132,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     private suspend fun request(method: HttpMethod, path: String, body: JsonElement? = null): String {
         suspend fun execute(bearer: String) = http.request(config.apiUrl.trimEnd('/') + path) {
             this.method = method
+            header(HttpHeaders.AcceptLanguage, if (english) "en" else "fr")
             bearerAuth(bearer)
             if (body != null) {contentType(ContentType.Application.Json);setBody(body.toString())}
         }
@@ -142,14 +143,14 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         if (!response.status.isSuccess()) {
             val code = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
             val message = when (response.status.value) {
-                400, 422 -> "Vérifiez les informations saisies et réessayez."
-                401 -> "Reconnectez-vous pour continuer."
-                403, 404 -> "Ce contenu n’est plus accessible."
-                409 -> "Cette action est indisponible. Actualisez la page puis réessayez."
-                429 -> "Veuillez patienter quelques instants avant de réessayer."
+                400, 422 -> copy("Vérifiez les informations saisies et réessayez.", "Check what you entered and try again.")
+                401 -> copy("Reconnectez-vous pour continuer.", "Sign in again to continue.")
+                403, 404 -> copy("Ce contenu n’est plus accessible.", "This content is no longer available.")
+                409 -> copy("Cette action est indisponible. Actualisez la page puis réessayez.", "Refresh and try again.")
+                429 -> copy("Veuillez patienter quelques instants avant de réessayer.", "Wait a moment before trying again.")
                 else -> if (method == HttpMethod.Post && path.endsWith("/messages"))
-                    "Impossible d’envoyer le message pour le moment. Réessayez dans la conversation."
-                else "Impossible de terminer cette action pour le moment. Réessayez dans quelques instants."
+                    copy("Impossible d’envoyer le message pour le moment. Réessayez dans la conversation.", "Couldn’t send the message. Try again in the chat.")
+                else copy("Impossible de terminer cette action pour le moment. Réessayez dans quelques instants.", "Couldn’t complete the action. Try again in a moment.")
             }
             throw ApiFailure(response.status.value, message, code)
         }
@@ -166,7 +167,8 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     }
     suspend fun recommend(question: String, cursor: String? = null): RecommendationResponse = json.decodeFromString(request(HttpMethod.Post,"/api/recommendations",json.encodeToJsonElement(RecommendationRequest(question,cursor))))
     suspend fun help(question: String): HelpResponse = json.decodeFromString(request(HttpMethod.Post,"/api/help",json.encodeToJsonElement(HelpRequest(question))))
-    suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, "/api/student-verification"))
+    private val verificationPath get() = if (isVibely) "/api/age-verification" else "/api/student-verification"
+    suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, verificationPath))
     suspend fun feed(before: String? = null): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/feed" + (before?.let { "?before=" + id(it) } ?: "")))
     suspend fun circles(): List<CircleDto> = json.decodeFromString(request(HttpMethod.Get, "/api/circles"))
@@ -202,7 +204,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
 
     suspend fun submitProof(photo: PickedPhoto): VerificationState {
         require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)
-        suspend fun send(bearer: String) = http.post(config.apiUrl.trimEnd('/') + "/api/student-verification") {
+        suspend fun send(bearer: String) = http.post(config.apiUrl.trimEnd('/') + verificationPath) {
             bearerAuth(bearer)
             contentType(ContentType.parse(photo.mimeType))
             setBody(photo.bytes)
@@ -212,8 +214,8 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         if (response.status == HttpStatusCode.Unauthorized) response = send(token(rejected = bearer))
         if (response.status == HttpStatusCode.Conflict) return verification()
         if (!response.status.isSuccess()) throw ApiFailure(response.status.value, when (response.status.value) {
-            400, 413, 415 -> "Choisissez une photo JPEG ou PNG lisible, recadrée sur le justificatif (5 Mo maximum)."
-            else -> "Envoi interrompu. Vérifiez le statut de la demande avant de réessayer."
+            400, 413, 415 -> copy("Choisis une photo JPEG ou PNG lisible de ta date de naissance (5 Mo maximum).", "Choose a clear JPEG or PNG showing your birth date (up to 5 MB).")
+            else -> copy("Envoi interrompu. Vérifiez le statut de la demande avant de réessayer.", "Upload interrupted. Check your request status before retrying.")
         })
         return json.decodeFromString(response.bodyAsText())
     }
@@ -263,7 +265,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     }
     suspend fun fetchPhotoBytes(path: String): ByteArray {
         require(path.startsWith("/api/photos/")) { "Chemin photo invalide" }
-        val user = session?.uid ?: throw ApiFailure(401,"Session expirée.")
+        val user = session?.uid ?: throw ApiFailure(401,copy("Session expirée.", "Session expired."))
         imageCache.get(user,path)?.let { return it }
         suspend fun execute(bearer: String) = http.prepareGet(config.apiUrl.trimEnd('/') + path) {
             bearerAuth(bearer)
@@ -277,7 +279,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
         }
         val bearer = token()
         val bytes = execute(bearer) ?: execute(token(rejected = bearer))
-            ?: throw ApiFailure(401, "Session expirée.")
+            ?: throw ApiFailure(401, copy("Session expirée.", "Session expired."))
         if (session?.uid == user) imageCache.put(user,path,bytes)
         return bytes
     }

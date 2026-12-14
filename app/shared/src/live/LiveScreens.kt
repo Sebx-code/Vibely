@@ -37,10 +37,21 @@ import org.example.tinder.ui.*
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.abs
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+
 val LocalTinderApi = staticCompositionLocalOf<TinderApi?> { null }
 
 @Composable
-internal fun LivePhoto(url: String?, name: String, modifier: Modifier = Modifier) {
+internal fun LivePhoto(
+    url: String?,
+    name: String,
+    modifier: Modifier = Modifier,
+    avatarSize: Dp? = null,
+    imageAlt: String? = null
+) {
     val api = LocalTinderApi.current
     var bitmap by remember(url,api) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -86,20 +97,24 @@ internal fun LivePhoto(url: String?, name: String, modifier: Modifier = Modifier
     }
 
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(if (avatarSize == null) RoundedCornerShape(14.dp) else CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
         val image = bitmap
         if (image != null) {
-            Image(image, "Photo de $name", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val description = if (avatarSize == null) imageAlt?.takeIf { it.isNotBlank() } ?: t("Photo de $name", "Photo of $name") else null
+            Image(image, description, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (avatarSize != null) {
+            InitialAvatar(name, avatarSize)
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Glyph("Profile", modifier = Modifier.size(36.dp))
                 val canRetry = url != null && (url.startsWith("https://") || url.startsWith("/api/photos/"))
                 if (failed && canRetry) {
-                    TextButton({ attempt++ }) { Text("Réessayer") }
+                    VTextButton({ attempt++ }) { Text(t("Réessayer", "Try again")) }
                 } else if (failed) {
-                    Text("Sans photo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Sans photo", "No photo"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 }
