@@ -21,6 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.example.tinder.api.DiscoveryProfile
@@ -44,6 +48,20 @@ fun BackendApp(
     val english = LocalEnglish.current
     SideEffect { api.english = english }
     LaunchedEffect(api) { if (state.restoring) state.restore() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                snapshotFlow { state.recoveryNeeded }.first { it }
+                var waitMs = if (state.saveData) 10_000L else 3_000L
+                while (state.recoveryNeeded) {
+                    delay(waitMs)
+                    state.resumeWhenOnline()
+                    waitMs = (waitMs * 2).coerceAtMost(60_000L)
+                }
+            }
+        }
+    }
     DisposableEffect(api) { onDispose { api.close() } }
     CompositionLocalProvider(LocalTinderApi provides api) {
         val stage = when {

@@ -9,6 +9,10 @@ import org.example.tinder.data.*
 import org.example.tinder.ui.*
 import kotlin.random.Random
 
+private fun Exception.retryable() = this is kotlinx.io.IOException ||
+    this is io.ktor.client.plugins.HttpRequestTimeoutException ||
+    (this is ApiFailure && (status == 408 || status == 429 || status in 500..599))
+
 class LiveState(
     val api: TinderApi,
     private val scope: CoroutineScope,
@@ -105,7 +109,13 @@ class LiveState(
     var selected by mutableStateOf<ConversationResponse?>(null)
     val drafts = mutableStateMapOf<String,String>()
     val messages = mutableStateMapOf<String,List<MessageResponse>>()
-    val failed = mutableStateMapOf<String,SendMessageRequest>()
+    private val outbox = MessageOutbox(if (api.isVibely) api.vault else null)
+    val failed get() = outbox.items
+    private var reloadPending by mutableStateOf(false)
+    internal var sendingChat by mutableStateOf<String?>(null)
+        private set
+    internal val recoveryNeeded get() = api.isVibely && !needsProfile &&
+        (restorePending || (authenticated && (reloadPending || (canParticipate && failed.isNotEmpty()))))
     val photos = mutableStateMapOf<String,Int>()
     private var revision = 0L
     fun action(work: suspend ()->Unit) {
@@ -137,7 +147,7 @@ class LiveState(
         profileDraft=null;recommendationQuery=null;readReceipts.clear()
         viewingSaved=false;savedPosts=emptyList();arrivingPostId=null;verification=null;showVerification=false;feed=emptyList();destination=Destination.Feed
         me=null;needsProfile=false;profiles=emptyList();conversations=emptyList();selected=null
-        drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
+        drafts.clear();messages.clear();outbox.detach();photos.clear();category=null;nextCursor=null
         authenticated=true
         loadAccount()
         if (api.storageIssue) error = api.copy("Session disponible uniquement pour cette ouverture.",
@@ -182,11 +192,31 @@ class LiveState(
     }
 
     suspend fun loadAccount() {
+        reloadPending = false
+        try {
+            fetchAccount()
+        } catch (e: CancellationException) {
+            reloadPending = authenticated
+            throw e
+        }
+        catch (e: Exception) {
+            reloadPending = e.retryable()
+            throw e
+        }
+    }
+
+    private suspend fun fetchAccount() {
         try {me=api.me();needsProfile=false} catch(e: ApiFailure) {
             if(e.status==404) {needsProfile=true;return} else throw e
         }
         verification = api.verification()
+        if (api.isVibely && canParticipate) outbox.bind(requireNotNull(api.session).uid)
         if (!canParticipate) {
+            if (api.isVibely) {
+                drafts.clear()
+                runCatching { outbox.discard() }.onFailure { error = api.copy(
+                    "Impossible d’effacer les envois en attente.", "Couldn’t clear queued messages.") }
+            }
             inbox.clear()
             viewingSaved = false
             savedPosts = emptyList()
@@ -204,6 +234,7 @@ class LiveState(
         suspend fun section(label: String, work: suspend ()->Unit) {
             try {work()} catch(e: CancellationException) {throw e} catch(e: Exception) {
                 if(api.session==null) throw e
+                if (e.retryable()) reloadPending = true
                 failures+=label
             }
         }
@@ -260,6 +291,7 @@ class LiveState(
         selected=conversation;destination=Destination.Messages
         messages[conversation.id]=api.messages(conversation.id)
     }
+    private var pollError: String? = null
     suspend fun poll() {
         if(busy || !authenticated || needsProfile) return
         val version=revision
@@ -268,6 +300,8 @@ class LiveState(
             val updated=api.conversations()
             val incoming=if(current!=null && updated.any {it.id==current.id}) api.messages(current.id) else null
             if(busy || revision!=version || selected?.id!=current?.id) return
+            if (error == pollError) error = null
+            pollError = null
             conversations=updated
             if(current!=null) {
                 if(incoming==null) {selected=null;messages.remove(current.id)}
@@ -276,22 +310,76 @@ class LiveState(
         } catch(e: CancellationException) {throw e} catch(e: Exception) {
             if(busy || revision!=version) return
             error=if(e is ApiFailure) e.message else api.copy("Actualisation interrompue. Nouvelle tentative automatique dans quelques secondes.", "Couldn’t refresh. We’ll retry in a few seconds.")
+            pollError = error
             if(e is ApiFailure && e.status in listOf(403,404,409)) selected=null
             if(api.session==null) authenticated=false
         }
     }
     fun send(conversationId: String,retry: Boolean=false) = action {
+        if (sendingChat != null || (api.isVibely && !canParticipate)) return@action
+        val uid = api.session?.uid ?: return@action
         val request=if(retry) failed[conversationId] ?: return@action else {
+            if (conversationId in failed) return@action
             val text=drafts[conversationId]?.trim().orEmpty()
             if(text.isEmpty()) return@action
             SendMessageRequest(text, "${kotlin.time.Clock.System.now().toEpochMilliseconds()}-${Random.nextLong().toULong()}")
         }
-        failed[conversationId]=request
-        val response=api.send(conversationId,request)
-        recordMessage(conversationId, response)
-        failed.remove(conversationId)
-        if(drafts[conversationId]?.trim()==request.content) drafts[conversationId]=""
+        if (!retry) outbox.enqueue(uid,conversationId,request)
+        deliver(conversationId,request)
     }
+    fun cancelPending(chat: String) = action {
+        if (sendingChat != null) return@action
+        val pending = failed[chat] ?: return@action
+        outbox.remove(chat)
+        if (drafts[chat].isNullOrBlank()) drafts[chat] = pending.content
+    }
+
+    private suspend fun deliver(chat: String, request: SendMessageRequest) {
+        val owner = api.session?.uid ?: return
+        sendingChat = chat
+        try {
+            val response = api.send(chat, request)
+            if (api.session?.uid != owner || failed[chat] !== request) return
+            recordMessage(chat, response)
+            outbox.remove(chat)
+            if (drafts[chat]?.trim() == request.content) drafts[chat] = ""
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            if (api.session?.uid == owner && failed[chat] === request && e is ApiFailure && !e.retryable()) {
+                outbox.remove(chat)
+                if (drafts[chat].isNullOrBlank()) drafts[chat] = request.content
+            }
+            throw e
+        } finally { sendingChat = null }
+    }
+
+    internal suspend fun resumeWhenOnline() {
+        if (!recoveryNeeded || busy || restoring) return
+        val version = revision
+        if (!api.reachable() || version != revision || busy || restoring || !recoveryNeeded) return
+        if (restorePending) {
+            restore()
+            return
+        }
+        busy = true
+        try {
+            error = null
+            if (reloadPending) loadAccount()
+            if (!canParticipate || needsProfile) return
+            for ((chat, request) in failed.toMap()) {
+                if (version != revision || !authenticated || failed[chat] !== request) break
+                deliver(chat, request)
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            if (version != revision) return
+            if (api.session == null) signOut()
+            error = (e as? ApiFailure)?.message ?: api.copy(
+                "Reconnexion interrompue. Réessaie dans un instant.",
+                "Reconnection interrupted. Try again shortly.")
+        } finally { busy = false }
+    }
+
     private fun recordMessage(conversationId: String, response: MessageResponse) {
         messages[conversationId]=(listOf(response)+messages[conversationId].orEmpty()).distinctBy {it.id}
         conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
@@ -318,7 +406,10 @@ class LiveState(
         api.signOut()
         if (api.storageIssue) error = api.copy("Impossible d’effacer la session de cet appareil.", "Couldn’t remove the session from this device.")
         accountDeletionPending=false;authenticated=false;needsProfile=false;me=null;profileDraft=null
-        drafts.clear();messages.clear();failed.clear();photos.clear();readReceipts.clear()
+        drafts.clear();messages.clear();outbox.detach();photos.clear();readReceipts.clear()
+        reloadPending = false
+        pollError = null
+        sendingChat = null
         profiles=emptyList();conversations=emptyList();selected=null;recommendationQuery=null
     }
     suspend fun markVisibleRead(conversationId: String, visibleIds: Set<String>) {
@@ -345,6 +436,11 @@ class LiveState(
             inbox.clear()
             photos.clear()
             profiles=profiles.filterNot {it.user.uid==uid}
+            conversations.filter { it.otherUser.uid == uid }.forEach {
+                outbox.remove(it.id)
+                drafts.remove(it.id)
+                messages.remove(it.id)
+            }
             conversations=conversations.filterNot {it.otherUser.uid==uid}
             if(selected?.otherUser?.uid==uid) selected=null
         }

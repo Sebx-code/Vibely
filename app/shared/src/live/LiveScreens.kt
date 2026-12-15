@@ -318,25 +318,32 @@ fun LiveMessages(state: LiveState) {
             }
         }
         state.failed[selected.id]?.let { pending ->
+            val sending = state.sendingChat == selected.id
             val snippet = pending.content.take(60)
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (state.busy) {
+                    if (sending) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
                         Glyph("info", MaterialTheme.colorScheme.error, Modifier.size(20.dp))
                     }
                     Text(
-                        if (state.busy) t("Envoi en cours…", "Sending…")
+                        if (sending) t("Envoi en cours…", "Sending…")
+                        else if (state.api.isVibely) t("En attente de connexion · $snippet", "Waiting for connection · $snippet")
                         else t("Envoi non confirmé : $snippet", "Couldn’t confirm delivery: $snippet"),
-                        color = if (state.busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        color = if (sending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                VTextButton({ state.send(selected.id, true) }, enabled = !state.busy) { Text(t("Réessayer", "Try again")) }
+                Row {
+                    VTextButton({ state.send(selected.id, true) }, enabled = !state.busy) { Text(t("Réessayer", "Try again")) }
+                    VTextButton({ state.cancelPending(selected.id) }, enabled = !state.busy) {
+                        Text(t("Arrêter les tentatives", "Stop retrying"))
+                    }
+                }
             }
         }
         HorizontalDivider()

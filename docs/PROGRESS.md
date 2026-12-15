@@ -1,4 +1,4 @@
-# Vibely • suivi du 14 décembre 2026
+# Vibely • suivi du 15 décembre 2026
 
 Développement local. Aucun projet distant modifié, aucun compte Firebase exporté, aucune mise en production ni activation payante.
 
@@ -14,6 +14,12 @@ Vibely accueille les 18–35 ans. La [vérification de l’âge](ARCHITECTURE.md
 - Le centre d’activité suit les non-lus par compte. Les alertes locales sont facultatives. La synchronisation se fait au premier plan. Voir le [fonctionnement des notifications](ARCHITECTURE.md#centre-de-notifications).
 - La [charte v2](CHARTE_V2.md) décrit les thèmes clair et sombre, le contraste, les animations, la réduction des mouvements et les contrôles déjà réalisés.
 
+## Reprise mobile du 15 décembre 2026
+
+Le mobile conserve la session dans le coffre de l’appareil, mémorise le thème, la langue et l’économie de données et reprend les chargements interrompus et les messages texte en attente. Voir [le fonctionnement et les limites](ARCHITECTURE.md#reprise-après-une-coupure). Les scénarios JVM utilisent un coffre en mémoire et des réponses HTTP simulées. Les vérifications sur appareils physiques restent à faire.
+
+Le 15 décembre, la suite JVM du module partagé a réussi 37 tests. Deux scénarios exigeant des émulateurs ont été ignorés, sans échec dans les tests exécutés. La compilation Android a produit un APK de débogage. Les modules partagé et iOS ont compilé pour la cible iosSimulatorArm64. Aucun émulateur ni simulateur n’a été lancé.
+
 ## Repères Git
 
 | Commits | Portée |
@@ -25,6 +31,8 @@ Vibely accueille les 18–35 ans. La [vérification de l’âge](ARCHITECTURE.md
 | `7f937bc`, `ba6ff0a`, `d47276a` | Activité, non-lus et alertes locales |
 | `6862bd2` | Scénarios d’intégration locaux |
 | `40333f5` | Modération des comptes, sanctions et historique |
+| `c9a8f8b` | Gestion des cercles privés |
+| `bb1cb76`, `4cd15b4` | Sessions mobiles et préférences de l’appareil |
 
 Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md#vérifications-des-interactions). Les résultats ci-dessous concernent le premier lot et son ancien parcours étudiant.
 
@@ -67,9 +75,8 @@ Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md
 
 ### Priorités proposées pour la bêta
 
-1. **Reprise sur mobile.** Conserver la session de façon sécurisée et mémoriser les choix de langue et de thème entre les lancements. Prévoir la reprise des envois après coupure réseau sans doublons.
-2. **Notifications à distance.** Configurer APNs et FCM pour recevoir les nouveautés application fermée. Vérifier le consentement, le changement de compte, la déconnexion et les blocages.
-3. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
+1. **Notifications à distance.** Configurer APNs et FCM pour recevoir les nouveautés application fermée. Vérifier le consentement, le changement de compte, la déconnexion et les blocages.
+2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
 
 ### Évolutions à arbitrer
 

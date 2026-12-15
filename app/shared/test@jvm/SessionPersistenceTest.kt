@@ -1,5 +1,8 @@
 package org.example.tinder
 
+import org.example.tinder.SessionFixtures.api
+import org.example.tinder.SessionFixtures.headers
+import org.example.tinder.SessionFixtures.session
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
@@ -16,9 +19,9 @@ internal class TestVault : DeviceVault {
     }
 }
 
-class SessionPersistenceTest {
-    private val headers = headersOf(HttpHeaders.ContentType,"application/json")
-    private fun api(vault: DeviceVault, handler: MockRequestHandler): TinderApi {
+internal object SessionFixtures {
+    val headers = headersOf(HttpHeaders.ContentType,"application/json")
+    fun api(vault: DeviceVault, handler: MockRequestHandler): TinderApi {
         val engine = MockEngine { req ->
             when (req.url.encodedPath) {
                 "/api/mobile-config" -> respond("""{"publishableKey":"local-public-key"}""",headers=headers)
@@ -26,15 +29,18 @@ class SessionPersistenceTest {
                 else -> handler(req)
             }
         }
-        return TinderApi(ConnectionConfig("http://127.0.0.1:8082","",useVibely=true),HttpClient(engine),vault)
+        return TinderApi(ConnectionConfig("http://127.0.0.1:8082","",useVibely=true),HttpClient(engine) { install(io.ktor.client.plugins.HttpTimeout) },vault)
     }
     // Realtime decodes the expiry even with a mock HTTP engine. No real signature or account.
     private fun encode(text: String) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(text.toByteArray())
     private val fakeToken = listOf(encode("""{"alg":"HS256","typ":"JWT"}"""),
         encode("""{"exp":4102444800,"sub":"member"}"""),encode("fixture")).joinToString(".")
-    private fun session(token: String) = """{"access_token":"$fakeToken","refresh_token":"$token","token_type":"bearer",
+    fun session(token: String) = """{"access_token":"$fakeToken","refresh_token":"$token","token_type":"bearer",
         "expires_in":3600,"user":{"aud":"authenticated","id":"member"}}"""
 
+}
+
+class SessionPersistenceTest {
     @Test fun onlyRefreshTokenSurvivesProcessCloseAndRotatesOnRestore() = runBlocking {
         val vault = TestVault()
         val first = api(vault) { req ->

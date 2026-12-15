@@ -60,6 +60,13 @@ class TinderApi(
     internal fun copy(fr: String, en: String) = if (english) en else fr
     val isVibely get() = config.useVibely
     private val campus = if (isVibely) CampusSession(config.apiUrl, http) { english } else null
+    internal suspend fun reachable(): Boolean = try {
+        http.get(config.apiUrl.trimEnd('/') + "/health") {
+            timeout { requestTimeoutMillis = 4000 }
+        }.status == HttpStatusCode.OK
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { false }
+
     suspend fun watchMessages(id: String, refresh: suspend () -> Unit) {
         campus?.watchMessages(id, refresh)
     }
@@ -110,6 +117,7 @@ class TinderApi(
     fun signOut() {
         generation++
         saveToken(null)
+        if (campus != null) runCatching { vault?.write(OUTBOX_KEY,null) }.onFailure { storageIssue = true }
         imageCache.clear()
         session = null
         campus?.dispose(true)
