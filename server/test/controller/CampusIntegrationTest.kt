@@ -17,6 +17,8 @@ import org.example.tinder.api.CircleDto
 import org.example.tinder.api.CommunityPost
 import org.example.tinder.api.MessageResponse
 import org.example.tinder.server.repository.CampusDatabase
+import org.example.tinder.server.service.ActivityPush
+import org.example.tinder.server.service.PushResult
 import org.example.tinder.server.integration.supabase.CampusGateway
 import org.example.tinder.server.campusModule
 
@@ -155,7 +157,16 @@ class CampusIntegrationTest {
         var createdCircle: UUID? = null
         try {
             testApplication {
-                application { campusModule(database, FakeCampusGateway()) }
+                val deliveries = mutableListOf<String>()
+                val push = ActivityPush(mapOf("android" to { token ->
+                    deliveries.add(token)
+                    PushResult.SENT
+                }))
+                application { campusModule(database, FakeCampusGateway(), push) }
+                suspend fun pollPush() {
+                    write("update private.activity_push_devices set checked_at=now()-interval '30 seconds'")
+                    push.deliver(database, org.slf4j.LoggerFactory.getLogger("test"))
+                }
                 suspend fun request(method: HttpMethod, path: String, actor: UUID? = recipient, body: String? = null) =
                     client.request(path) {
                         this.method = method
@@ -190,7 +201,26 @@ class CampusIntegrationTest {
                 assertEquals(HttpStatusCode.BadRequest, read(*Array(51) { UUID.randomUUID().toString() }))
                 assertTrue(notices().isEmpty())
 
+                suspend fun register(actor: UUID?, platform: String = "android", enable: Boolean = true) =
+                    request(HttpMethod.Post, "/api/push", actor,
+                        """{"platform":"$platform","token":"aabbccdd","enabled":$enable}""").status
+                assertEquals(HttpStatusCode.Unauthorized, register(null))
+                assertEquals(HttpStatusCode.Forbidden, register(reader))
+                assertEquals(HttpStatusCode.BadRequest, register(recipient, "other"))
+                assertEquals(HttpStatusCode.ServiceUnavailable, register(recipient, "ios"))
+                assertEquals(HttpStatusCode.NoContent, register(recipient))
+                pollPush()
+                assertTrue(deliveries.isEmpty())
                 noContent(HttpMethod.Post, "/api/friends/$recipient", contact)
+                pollPush()
+                push.deliver(database, org.slf4j.LoggerFactory.getLogger("test"))
+                assertEquals(listOf("aabbccdd"), deliveries)
+                assertEquals(HttpStatusCode.NoContent, register(outsider))
+                pollPush()
+                assertEquals(1, deliveries.size)
+                assertEquals(HttpStatusCode.NoContent, register(recipient, enable = false))
+                pollPush()
+                assertEquals(1, deliveries.size)
                 val friend = notices().single()
                 assertEquals("FRIEND", friend.kind)
                 assertEquals(contact.toString(), friend.targetId)

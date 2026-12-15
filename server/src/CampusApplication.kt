@@ -10,6 +10,7 @@ import org.example.tinder.server.config.*
 import org.example.tinder.server.controller.campusRoutes
 import org.example.tinder.server.integration.supabase.*
 import org.example.tinder.server.repository.CampusDatabase
+import org.example.tinder.server.service.ActivityPush
 import org.example.tinder.server.service.CampusService
 
 internal fun startCampus() {
@@ -18,8 +19,16 @@ internal fun startCampus() {
     val db = CampusDatabase(System.getenv("VIBELY_DB_URL") ?: "jdbc:postgresql://127.0.0.1:54322/postgres",
         System.getenv("VIBELY_DB_USER") ?: "postgres",required("VIBELY_DB_PASSWORD"))
     try {
+        val push = ActivityPush.configured()
         embeddedServer(Netty,port = System.getenv("TINDER_PORT")?.toInt() ?: 8082, host="127.0.0.1") {
-            campusModule(db,gateway)
+            campusModule(db,gateway,push)
+            launch {
+                while (isActive) {
+                    try { push.deliver(db,log) } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { log.warn("Traitement des notifications à distance interrompu.") }
+                    delay(3000)
+                }
+            }
             val maintenance = CampusService(db,gateway)
             launch {
                 while(isActive) {
@@ -32,13 +41,13 @@ internal fun startCampus() {
     } finally { db.close() }
 }
 
-internal fun Application.campusModule(db: CampusDatabase,gateway: CampusGateway) {
+internal fun Application.campusModule(db: CampusDatabase,gateway: CampusGateway,push: ActivityPush = ActivityPush.disabled()) {
     configureSerialization()
     configureStatusPages()
     configureRequestLimits()
     routing {
         get("/health") { call.respondText("Vibely") }
         get("/api/mobile-config") { call.respond(mapOf("publishableKey" to gateway.publishableKey)) }
-        campusRoutes(CampusService(db,gateway),gateway)
+        campusRoutes(CampusService(db,gateway,push),gateway)
     }
 }

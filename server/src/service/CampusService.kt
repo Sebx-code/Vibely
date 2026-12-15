@@ -9,7 +9,8 @@ import org.example.tinder.server.exception.*
 import org.example.tinder.server.repository.*
 import org.example.tinder.server.integration.supabase.CampusGateway
 
-internal class CampusService(private val db: CampusDatabase, private val gateway: CampusGateway) {
+internal class CampusService(private val db: CampusDatabase, private val gateway: CampusGateway,
+    private val push: ActivityPush = ActivityPush.disabled()) {
     private fun denied(): Nothing = throw ForbiddenException("Accès interdit.")
     private fun absent(): Nothing = throw ResourceNotFoundException("Élément introuvable.")
     private fun conflict(): Nothing = throw ConflictException("Cette opération n’est plus disponible.")
@@ -258,6 +259,22 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         send(id,body.content.trim(),key).also { if(it.content!=body.content.trim()) conflict() }
     }
     suspend fun read(actor: UUID,id: UUID,message: UUID) = participant(actor) { requireChat(id); if(read(id,message)!=1) absent() }
+    suspend fun setPush(actor: UUID, request: PushRegistration) {
+        require(request.platform == "android" || request.platform == "ios")
+        val tokenPattern = if (request.platform == "ios") Regex("[0-9a-f]{2,2048}") else Regex("[A-Za-z0-9_:\u002d]{1,2048}")
+        require(tokenPattern.matches(request.token))
+        require(request.platform != "ios" || request.token.length % 2 == 0)
+        if (!request.enabled) {
+            db.tx(actor) { unregisterPush(request.platform, request.token) }
+            return
+        }
+        participant(actor) {
+            if (!inboxActive()) denied()
+            if (!push.supports(request.platform)) throw ExternalServiceException("Notifications à distance indisponibles.")
+            registerPush(request.platform, request.token)
+        }
+    }
+
     suspend fun notifications(actor: UUID) = participant(actor) {
         if (!inboxActive()) denied()
         notifications()
