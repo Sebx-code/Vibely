@@ -7,6 +7,12 @@ import platform.Foundation.NSOperationQueue
 import platform.UIKit.*
 import org.example.tinder.live.LocalDeviceAlerts
 
+private val alerts = IosAlerts()
+
+fun prepareVibelyAlerts() = alerts.attach()
+
+fun updateVibelyApnsToken(token: String?) = alerts.updateApnsToken(token)
+
 fun ViewController() = ComposeUIViewController {
     var reduced by remember { mutableStateOf(UIAccessibilityIsReduceMotionEnabled()) }
     var contrast by remember { mutableStateOf(UIAccessibilityDarkerSystemColorsEnabled()) }
@@ -20,11 +26,6 @@ fun ViewController() = ComposeUIViewController {
             center.removeObserver(motion)
             center.removeObserver(colors)
         }
-    }
-    val alerts = remember { IosAlerts() }
-    DisposableEffect(alerts) {
-        alerts.attach()
-        onDispose { alerts.detach() }
     }
     CompositionLocalProvider(LocalDeviceAlerts provides alerts) {
         VibelyApp(reduceMotion = reduced, highContrast = contrast)

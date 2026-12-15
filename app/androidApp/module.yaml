@@ -2,6 +2,7 @@ product: android/app
 
 dependencies:
   - //app/shared
+  - com.google.firebase:firebase-messaging:25.0.2
   - $libs.androidx.activity.compose
   - $compose.preview
   - $compose.uiTooling

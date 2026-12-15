@@ -20,6 +20,10 @@ Le mobile conserve la session dans le coffre de l’appareil, mémorise le thèm
 
 Le 15 décembre, la suite JVM du module partagé a réussi 37 tests. Deux scénarios exigeant des émulateurs ont été ignorés, sans échec dans les tests exécutés. La compilation Android a produit un APK de débogage. Les modules partagé et iOS ont compilé pour la cible iosSimulatorArm64. Aucun émulateur ni simulateur n’a été lancé.
 
+## Notifications push du 15 décembre 2026
+
+Les clients Android et iOS proposent un consentement distinct pour les notifications à distance. Le serveur ne contacte aucun fournisseur sans configuration. La suite partagée a réussi 40 tests, avec deux scénarios interrompus faute de services externes. Les 33 tests serveur ont réussi avec PostgreSQL éphémère, dont la vérification des inscriptions et de la livraison simulée. L’APK Android de débogage et l’application iOS pour simulateur ARM64 ont été compilés. Xcode signale encore des références au précédent chemin du projet et l’écart de version ICU entre 18.5 et 18.0. Aucun envoi réel ni test sur appareil physique.
+
 ## Repères Git
 
 | Commits | Portée |

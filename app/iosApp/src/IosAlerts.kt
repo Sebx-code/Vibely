@@ -1,8 +1,13 @@
 package org.example.tinder
 
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import org.example.tinder.live.DeviceAlerts
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSUserDefaults
+import platform.UIKit.*
 import platform.UserNotifications.*
 import platform.darwin.NSObject
 
@@ -21,7 +26,11 @@ private class ForegroundDelegate(val tapped: () -> Unit) : NSObject(), UNUserNot
         willPresentNotification: UNNotification,
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
     ) {
-        withCompletionHandler(UNNotificationPresentationOptionBanner)
+        // The inbox presents its own local alert when the app is in use.
+        withCompletionHandler(
+            if (willPresentNotification.request.trigger is UNPushNotificationTrigger) 0uL
+            else UNNotificationPresentationOptionBanner
+        )
     }
 }
 
@@ -30,9 +39,34 @@ internal class IosAlerts : DeviceAlerts() {
     private val center = UNUserNotificationCenter.currentNotificationCenter()
     private val defaults = NSUserDefaults.standardUserDefaults
     private val identifier = "vibely.activity"
+    private var apnsToken: String? = null
 
     fun attach() { center.delegate = foreground }
-    fun detach() { if (center.delegate === foreground) center.delegate = null }
+    private var registration: CompletableDeferred<String?>? = null
+    fun updateApnsToken(token: String?) {
+        apnsToken = token
+        registration?.complete(token)
+    }
+
+    override val pushPlatform = "ios"
+
+    override suspend fun pushToken(): String? {
+        val allowed = suspendCancellableCoroutine { continuation ->
+            center.getNotificationSettingsWithCompletionHandler { settings ->
+                continuation.resume(settings?.alertSetting == UNNotificationSettingEnabled)
+            }
+        }
+        if (!allowed) return null
+        apnsToken?.let { return it }
+        val result = CompletableDeferred<String?>()
+        registration = result
+        try {
+            UIApplication.sharedApplication.registerForRemoteNotifications()
+            return withTimeoutOrNull(15_000L) { result.await() }
+        } finally {
+            if (registration === result) registration = null
+        }
+    }
 
     override fun enabled(uid: String) = defaults.boolForKey("alerts.$uid")
 
@@ -61,6 +95,6 @@ internal class IosAlerts : DeviceAlerts() {
 
     override fun clear() {
         center.removePendingNotificationRequestsWithIdentifiers(listOf(identifier))
-        center.removeDeliveredNotificationsWithIdentifiers(listOf(identifier))
+        center.removeAllDeliveredNotifications()
     }
 }

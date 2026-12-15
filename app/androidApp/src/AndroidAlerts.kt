@@ -12,7 +12,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.example.tinder.live.DeviceAlerts
+import kotlin.coroutines.resume
 
 internal class AndroidAlerts(private val activity: ComponentActivity) : DeviceAlerts() {
     private val preferences by lazy { activity.getSharedPreferences("alerts", Context.MODE_PRIVATE) }
@@ -32,13 +36,29 @@ internal class AndroidAlerts(private val activity: ComponentActivity) : DeviceAl
 
     override fun enabled(uid: String) = preferences.getBoolean(uid, false) && allowed()
 
-    override fun enable(uid: String, result: (Boolean) -> Unit) {
+    private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(CHANNEL, "Vibely", NotificationManager.IMPORTANCE_LOW)
             channel.setSound(null, null)
             channel.enableVibration(false)
             manager.createNotificationChannel(channel)
         }
+    }
+
+    override val pushPlatform = "android"
+
+    override suspend fun pushToken(): String? {
+        if (!allowed() || FirebaseApp.getApps(activity).none { it.name == FirebaseApp.DEFAULT_APP_NAME }) return null
+        createChannel()
+        return suspendCancellableCoroutine { continuation ->
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                continuation.resume(if (task.isSuccessful) task.result else null)
+            }
+        }
+    }
+
+    override fun enable(uid: String, result: (Boolean) -> Unit) {
+        createChannel()
         val finish = { granted: Boolean ->
             val accepted = granted && allowed()
             preferences.edit().putBoolean(uid, accepted).apply()
@@ -75,7 +95,7 @@ internal class AndroidAlerts(private val activity: ComponentActivity) : DeviceAl
         }
     }
 
-    override fun clear() = manager.cancel(ID)
+    override fun clear() = manager.cancelAll()
 
     companion object {
         const val OPEN_INBOX = "org.example.tinder.OPEN_INBOX"
