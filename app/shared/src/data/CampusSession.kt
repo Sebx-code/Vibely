@@ -2,6 +2,7 @@ package org.example.tinder.data
 
 import io.github.jan.supabase.*
 import io.github.jan.supabase.auth.*
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.realtime.*
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -71,9 +72,16 @@ internal class CampusSession(private val origin: String, private val http: HttpC
 
     suspend fun recover(address: String) = client().auth.resetPasswordForEmail(address)
 
-    suspend fun refresh(): AuthSession {
-        val client = sdk ?: throw ApiFailure(401,copy("Reconnectez-vous.", "Sign in again."))
-        client.auth.refreshCurrentSession()
+    suspend fun renew(refreshToken: String): AuthSession {
+        val client = client()
+        val renewed = try {
+            client.auth.refreshSession(refreshToken)
+        } catch (e: RestException) {
+            if (e.response.status.value in listOf(400,401,403,422))
+                throw ApiFailure(401,copy("Session expirée. Reconnecte-toi.", "Session expired. Sign in again."),"invalid_refresh")
+            throw ApiFailure(503,copy("Connexion interrompue.", "Connection interrupted."))
+        }
+        client.auth.importSession(renewed,autoRefresh = false)
         return snapshot(client)
     }
 

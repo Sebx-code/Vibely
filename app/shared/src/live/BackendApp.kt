@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.example.tinder.api.DiscoveryProfile
 import org.example.tinder.data.*
 import org.example.tinder.ui.*
@@ -34,14 +35,19 @@ fun BackendApp(
     reducedMotion: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
-    val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey, useVibely = platformAuthEmulatorUrl() == null)) }
+    val vault = rememberDeviceVault()
+    val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey,
+        useVibely = platformAuthEmulatorUrl() == null), vault = vault) }
     val state = remember { LiveState(api, scope) }
     ErrorFeedback(state.actionFailures)
     val english = LocalEnglish.current
     SideEffect { api.english = english }
+    LaunchedEffect(api) { if (state.restoring) state.restore() }
     DisposableEffect(api) { onDispose { api.close() } }
     CompositionLocalProvider(LocalTinderApi provides api) {
         val stage = when {
+            state.restoring -> "restoring"
+            state.restorePending -> "reconnect"
             !state.authenticated -> "login"
             state.needsProfile -> "create_profile"
             state.me == null || state.verification == null -> "loading"
@@ -57,6 +63,17 @@ fun BackendApp(
             label = "backendStage"
         ) { current ->
             when (current) {
+                "restoring" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                "reconnect" -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Brand()
+                    Feedback(state)
+                    VButton({ scope.launch { state.restore() } }) { Text(t("Réessayer","Retry")) }
+                    VTextButton(state::signOut) { Text(t("Oublier cette session","Forget this session")) }
+                }
                 "login" -> LoginScreen(state, themeLabel, onToggleDark)
                 "create_profile" -> AccountEditor(state, true)
                 "verification" -> VerificationScreen(state)

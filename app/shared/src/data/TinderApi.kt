@@ -36,8 +36,12 @@ data class ConnectionConfig(val apiUrl: String, val firebaseApiKey: String, val 
 class ApiFailure(val status: Int, message: String, val code: String? = null): Exception(message)
 class AuthSession(val uid: String, var idToken: String, var refreshToken: String, var expiresAt: Long)
 
-/** Tokens remain in memory; never attach them to image URLs or Firebase API-key requests. */
-class TinderApi(val config: ConnectionConfig, private val http: HttpClient = createHttpClient()) {
+/** Only the Supabase refresh token may be persisted, through the mobile vault. */
+class TinderApi(
+    val config: ConnectionConfig,
+    private val http: HttpClient = createHttpClient(),
+    internal val vault: DeviceVault? = null
+) {
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     var session: AuthSession? = null
         private set
@@ -59,8 +63,57 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     suspend fun watchMessages(id: String, refresh: suspend () -> Unit) {
         campus?.watchMessages(id, refresh)
     }
-    fun close() { imageCache.clear(); session = null; campus?.dispose(false); http.close() }
-    fun signOut() { imageCache.clear(); session = null; campus?.dispose(true) }
+    private var generation = 0L
+    internal var storageIssue = false
+        private set
+
+    private fun saveToken(value: String?) {
+        if (campus == null || vault == null) return
+        storageIssue = try {
+            vault.write(SESSION_KEY,value)
+            false
+        } catch (_: Exception) {
+            if (value != null) runCatching { vault?.write(SESSION_KEY,null) }
+            true
+        }
+    }
+
+    private fun acceptSession(next: AuthSession, expected: Long) {
+        if (generation != expected) throw ApiFailure(401,copy("Session fermée.", "Signed out."))
+        check(next.refreshToken.isNotBlank())
+        saveToken(next.refreshToken)
+        session = next
+    }
+
+    private suspend fun renew(token: String, expected: Long): AuthSession {
+        val next = try {
+            requireNotNull(campus).renew(token)
+        } catch (e: ApiFailure) {
+            if (e.code == "invalid_refresh" && generation == expected) {
+                signOut()
+            }
+            throw e
+        }
+        acceptSession(next,expected)
+        return next
+    }
+
+    internal suspend fun restoreSession(): Boolean = refreshMutex.withLock {
+        if (campus == null || vault == null) return@withLock false
+        if (session != null) return@withLock true
+        val saved = vault.read(SESSION_KEY) ?: return@withLock false
+        renew(saved,generation)
+        true
+    }
+
+    fun close() { generation++; imageCache.clear(); session = null; campus?.dispose(false); http.close() }
+    fun signOut() {
+        generation++
+        saveToken(null)
+        imageCache.clear()
+        session = null
+        campus?.dispose(true)
+    }
     private fun now() = Clock.System.now().epochSeconds
     private fun authUrl(host: String, path: String): String = config.authEmulatorUrl?.let {it.trimEnd('/')+"/"+host+path} ?: "https://"+host+path
     private suspend fun firebase(action: String, body: JsonObject): JsonObject {
@@ -92,7 +145,11 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     }
     suspend fun signIn(email: String, password: String, create: Boolean = false) {
         imageCache.clear()
-        campus?.let { session = it.login(email.trim(), password, create); return }
+        campus?.let {
+            val expected = generation
+            refreshMutex.withLock { acceptSession(it.login(email.trim(),password,create),expected) }
+            return
+        }
         val data = firebase(if(create) "signUp" else "signInWithPassword", buildJsonObject {
             put("email",email.trim());put("password",password);put("returnSecureToken",true)
         })
@@ -109,12 +166,7 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
     private suspend fun token(rejected: String? = null): String = refreshMutex.withLock {
         val current = session ?: throw ApiFailure(401,copy("Reconnectez-vous pour continuer.", "Sign in again to continue."))
         if (current.expiresAt > now()+60 && (rejected == null || current.idToken != rejected)) return@withLock current.idToken
-        campus?.let {
-            val updated = it.refresh()
-            if (session !== current) throw ApiFailure(401, copy("Session expirée.", "Session expired."))
-            session = updated
-            return@withLock updated.idToken
-        }
+        if (campus != null) return@withLock renew(current.refreshToken,generation).idToken
         val response = http.submitForm(authUrl("securetoken.googleapis.com","/v1/token")+"?key=${config.firebaseApiKey.encodeURLParameter()}", parameters {
             append("grant_type","refresh_token");append("refresh_token",current.refreshToken)
         })
@@ -136,9 +188,15 @@ class TinderApi(val config: ConnectionConfig, private val http: HttpClient = cre
             bearerAuth(bearer)
             if (body != null) {contentType(ContentType.Application.Json);setBody(body.toString())}
         }
-        val bearer = token()
+        val expected = generation
+        var bearer = token()
         var response = execute(bearer)
-        if (response.status == HttpStatusCode.Unauthorized) response = execute(token(rejected=bearer))
+        if (response.status == HttpStatusCode.Unauthorized && generation == expected) {
+            bearer = token(rejected = bearer)
+            response = execute(bearer)
+        }
+        if (generation != expected) throw ApiFailure(401,copy("Session fermée.", "Signed out."))
+        if (campus != null && response.status == HttpStatusCode.Unauthorized && session?.idToken == bearer) signOut()
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
             val code = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()

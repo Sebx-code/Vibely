@@ -12,6 +12,35 @@ import kotlin.random.Random
 class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
     internal val inbox = ActivityInbox(api)
     internal var noticeTarget by mutableStateOf<ActivityNotice?>(null)
+    var restoring by mutableStateOf(api.isVibely && api.vault != null)
+        private set
+    var restorePending by mutableStateOf(false)
+        private set
+
+    suspend fun restore() {
+        if (busy || authenticated) return
+        restoring = true
+        error = null
+        val version = revision
+        try {
+            authenticated = api.restoreSession()
+            restorePending = false
+            if (authenticated) loadAccount()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (version != revision) return
+            if (e is ApiFailure && e.status == 401) {
+                signOut()
+                error = e.message
+            } else {
+                restorePending = api.session == null
+                error = api.copy("Reconnexion impossible pour le moment. Réessaie dans un instant.",
+                    "Can’t reconnect right now. Try again shortly.")
+            }
+        } finally { restoring = false }
+    }
+
     var saveData by mutableStateOf(false)
     var verification by mutableStateOf<VerificationState?>(null)
     var showVerification by mutableStateOf(false)
@@ -101,6 +130,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         drafts.clear();messages.clear();failed.clear();photos.clear();category=null;nextCursor=null
         authenticated=true
         loadAccount()
+        if (api.storageIssue) error = api.copy("Session disponible uniquement pour cette ouverture.",
+            "Your session is available only until the app closes.")
     }
     var savedPosts by mutableStateOf<List<CommunityPost>>(emptyList())
     var viewingSaved by mutableStateOf(false)
@@ -256,6 +287,8 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
     }
     fun signOut() {
+        restoring = false
+        restorePending = false
         inbox.clear()
         noticeTarget = null
         revision++
@@ -272,7 +305,9 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         discoveryUnavailable = false
         error = null
         notice = null
-        api.signOut();accountDeletionPending=false;authenticated=false;needsProfile=false;me=null;profileDraft=null
+        api.signOut()
+        if (api.storageIssue) error = api.copy("Impossible d’effacer la session de cet appareil.", "Couldn’t remove the session from this device.")
+        accountDeletionPending=false;authenticated=false;needsProfile=false;me=null;profileDraft=null
         drafts.clear();messages.clear();failed.clear();photos.clear();readReceipts.clear()
         profiles=emptyList();conversations=emptyList();selected=null;recommendationQuery=null
     }
