@@ -9,6 +9,8 @@ import org.example.tinder.data.TinderApi
 /** Preferences stay on this installation, scoped to the signed-in member. */
 abstract class DeviceAlerts {
     var openRequested by mutableStateOf(false)
+    open val pushPlatform: String = ""
+    open suspend fun pushToken(): String? = null
     abstract fun enabled(uid: String): Boolean
     abstract fun enable(uid: String, result: (Boolean) -> Unit)
     abstract fun disable(uid: String)

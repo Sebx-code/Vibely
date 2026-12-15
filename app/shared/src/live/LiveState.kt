@@ -18,6 +18,8 @@ class LiveState(
     private val scope: CoroutineScope,
     private val preferences: DevicePreferences = MemoryPreferences
 ) {
+    internal val push = PushRegistration(api)
+    init { api.onSignOut = { push.signOut(scope) } }
     internal val inbox = ActivityInbox(api)
     internal var noticeTarget by mutableStateOf<ActivityNotice?>(null)
     var restoring by mutableStateOf(api.isVibely && api.vault != null)

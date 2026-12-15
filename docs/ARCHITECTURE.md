@@ -124,9 +124,13 @@ La migration `20261213230711_notification_inbox.sql` ajoute les métadonnées de
 
 La synchronisation s’effectue au premier plan, à l’ouverture du centre, au retour dans l’application puis toutes les 30 secondes, ou 90 secondes en économie de données ou après un échec. La première synchronisation établit une référence silencieuse. Les événements déjà vus, les messages de la conversation ouverte et les mises à jour consultées directement dans le centre ne déclenchent pas de bannière. Plusieurs nouveautés dans le même lot produisent au plus une alerte.
 
-L’option « Alertes sur ce téléphone » est désactivée initialement et mémorisée par compte sur l’appareil. Android utilise un canal silencieux et iOS utilise UserNotifications. L’alerte contient uniquement le type d’activité et une invitation générique à ouvrir Vibely. L’ouverture dirige vers le centre après authentification. La déconnexion vide la liste et retire l’alerte locale. Aucun jeton de notification ni secret de fournisseur n’est stocké dans Supabase.
+L’option « Alertes sur ce téléphone » est désactivée initialement et mémorisée par compte sur l’appareil. Android utilise un canal silencieux et iOS utilise UserNotifications. L’alerte contient uniquement le type d’activité et une invitation générique à ouvrir Vibely. L’ouverture dirige vers le centre après authentification. La déconnexion vide la liste et retire l’alerte locale.
 
-Les notifications à distance lorsque l’application est arrêtée restent hors de cette configuration locale. Elles demanderaient un canal de livraison externe et une gestion des jetons par appareil.
+L’option « Même quand Vibely est fermée » demande un consentement distinct. Le client conserve le compte ayant donné son accord et le dernier jeton dans le coffre de l’appareil. Il vérifie l’inscription au retour au premier plan puis toutes les heures, avec un nouvel essai après une minute en cas d’échec. Après rotation, il révoque l’ancien jeton avant d’inscrire le nouveau. Les alertes locales restent disponibles sans configuration des fournisseurs.
+
+La déconnexion efface le consentement push et lance une révocation sans bloquer la fermeture de session. Si elle échoue, le jeton reste dans le coffre pour une nouvelle tentative à la prochaine session autorisée. Des alertes génériques peuvent donc encore arriver hors connexion au serveur Vibely, jusqu’à révocation ou expiration de l’inscription après 30 jours sans renouvellement. Le serveur stocke les jetons dans une table privée. Les clés des fournisseurs restent côté serveur.
+
+Voir la [configuration mobile](PUSH_MOBILE.md) et la [configuration du serveur](PUSH_SERVER.md).
 
 ### Contrôles sans appareil
 
@@ -167,7 +171,7 @@ sequenceDiagram
 | Modération | GET /api/admin/{overview ou audit ou reports ou sanctions}, POST /api/admin/reports/{id}/resolve, POST /api/admin/sanctions/{id}/lift |
 | Fil | GET POST /api/feed, GET /api/feed/{id}, POST /api/feed/photo, GET POST /api/feed/{id}/comments, POST /api/feed/{id}/{reaction ou report} |
 | Exploration | GET /api/discovery, POST /api/help, POST /api/recommendations, GET /api/friends/requests, POST /api/friends/{uid}, POST /api/friends/{uid}/accept |
-| Notifications | GET /api/notifications, PUT /api/notifications/read |
+| Notifications | GET /api/notifications, PUT /api/notifications/read, POST /api/push |
 | Favoris privés | GET /api/feed/saved?before={id}, PUT DELETE /api/feed/{id}/saved |
 | Cercles | GET POST /api/circles, GET POST /api/circles/{id}/feed, POST /api/circles/{id}/invite/{uid}, POST /api/circles/{id}/accept, POST /api/circles/{id}/decline |
 | Membres | GET /api/circles/{id}/members, DELETE /api/circles/{id}/membership (départ), DELETE /api/circles/{id}/invitations/{uid} (annulation), DELETE /api/circles/{id}/members/{uid} (retrait), PUT /api/circles/{id}/members/{uid}/role (champ role parmi MEMBER, ADMIN et OWNER) |

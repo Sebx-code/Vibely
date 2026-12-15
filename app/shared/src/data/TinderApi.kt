@@ -114,7 +114,10 @@ class TinderApi(
     }
 
     fun close() { generation++; imageCache.clear(); session = null; campus?.dispose(false); http.close() }
+    internal var onSignOut: (() -> Unit)? = null
+
     fun signOut() {
+        onSignOut?.invoke()
         generation++
         saveToken(null)
         if (campus != null) runCatching { vault?.write(OUTBOX_KEY,null) }.onFailure { storageIssue = true }
@@ -237,6 +240,27 @@ class TinderApi(
     suspend fun verification(): VerificationState = json.decodeFromString(request(HttpMethod.Get, verificationPath))
     suspend fun feed(before: String? = null): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get, "/api/feed" + (before?.let { "?before=" + id(it) } ?: "")))
+    private fun pushBody(platform: String, token: String, enabled: Boolean) = buildJsonObject {
+        put("platform", platform)
+        put("token", token)
+        put("enabled", enabled)
+    }
+
+    internal suspend fun updatePush(platform: String, token: String, enabled: Boolean) {
+        request(HttpMethod.Post, "/api/push", pushBody(platform, token, enabled))
+    }
+
+    // Logout clears the local session immediately. Never refresh or use a subsequent account here.
+    internal suspend fun revokePush(platform: String, token: String, bearer: String) {
+        val response = http.post(config.apiUrl.trimEnd('/') + "/api/push") {
+            bearerAuth(bearer)
+            contentType(ContentType.Application.Json)
+            setBody(pushBody(platform, token, false).toString())
+            timeout { requestTimeoutMillis = 5000 }
+        }
+        check(response.status.isSuccess())
+    }
+
     suspend fun notifications(): List<ActivityNotice> =
         json.decodeFromString(request(HttpMethod.Get, "/api/notifications"))
 

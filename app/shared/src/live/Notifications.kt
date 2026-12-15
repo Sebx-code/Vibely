@@ -25,6 +25,14 @@ internal fun SyncInbox(state: LiveState) {
     val device = LocalDeviceAlerts.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val english by rememberUpdatedState(LocalEnglish.current)
+    LaunchedEffect(uid, lifecycle, device, state.push.revision) {
+        if (device != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (state.api.session?.uid == uid) {
+                state.push.sync(uid, device)
+                delay(if (state.push.failed) 60_000L else 3_600_000L)
+            }
+        }
+    }
     DisposableEffect(uid, device) { onDispose { device?.clear() } }
     LaunchedEffect(device?.openRequested) {
         if (device?.openRequested == true) {
@@ -207,6 +215,7 @@ private fun AlertPreference(state: LiveState) {
         }
         VSwitch(enabled, { requested ->
             if (!requested) {
+                state.push.consent(uid, false)
                 alerts.disable(uid)
                 enabled = false
                 refused = false
@@ -219,5 +228,26 @@ private fun AlertPreference(state: LiveState) {
                 }
             }
         }, modifier = Modifier.semantics { contentDescription = label }, enabled = !pending)
+    }
+    val push = state.push
+    if (alerts.pushPlatform.isNotEmpty() && state.api.vault != null && (enabled || push.failed)) {
+        val pushLabel = t("Même quand Vibely est fermée", "Even when Vibely is closed")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(pushLabel, style = MaterialTheme.typography.titleMedium)
+                Text(when {
+                    push.failed && !push.requested -> t("Désactivation à confirmer dès la reconnexion.",
+                        "Waiting for a connection to confirm deactivation.")
+                    push.failed -> t("Activation impossible pour le moment. Nouvel essai automatique.",
+                        "Couldn’t activate yet. We’ll retry automatically.")
+                    push.pending -> t("Synchronisation…", "Syncing…")
+                    else -> t("Les alertes à distance ne contiennent ni nom ni message.",
+                        "Push alerts contain no names or messages.")
+                }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            VSwitch(push.requested, { push.consent(uid, it) },
+                modifier = Modifier.semantics { contentDescription = pushLabel }, enabled = enabled)
+        }
     }
 }

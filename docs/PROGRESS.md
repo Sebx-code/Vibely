@@ -11,7 +11,7 @@ Vibely accueille les 18–35 ans. La [vérification de l’âge](ARCHITECTURE.md
 - Le fil chronologique propose texte, photo, description alternative, masque de contenu sensible, commentaires, réactions, favoris privés et partage par référence dans une conversation. Les interactions nécessitent une vérification d’âge validée par un membre de l’équipe. Le signalement d’un post visible reste accessible aux lecteurs.
 - Les membres peuvent se découvrir, devenir amis, discuter, créer un cercle, accepter ou refuser une invitation et publier dans le fil privé. La vue Membres permet de gérer les invitations, les départs, les retraits, les rôles et le transfert de propriété. [Droits dans les cercles](ARCHITECTURE.md#cercles-privés).
 - Les signalements distinguent comptes et publications. Les modérateurs habilités peuvent suspendre, bannir et lever une sanction dans la console. [Droits et décisions](ARCHITECTURE.md#modération-des-comptes).
-- Le centre d’activité suit les non-lus par compte. Les alertes locales sont facultatives. La synchronisation se fait au premier plan. Voir le [fonctionnement des notifications](ARCHITECTURE.md#centre-de-notifications).
+- Le centre d’activité suit les non-lus par compte. Les alertes locales et les notifications push sont facultatives. Le centre se synchronise au premier plan. Voir le [fonctionnement des notifications](ARCHITECTURE.md#centre-de-notifications).
 - La [charte v2](CHARTE_V2.md) décrit les thèmes clair et sombre, le contraste, les animations, la réduction des mouvements et les contrôles déjà réalisés.
 
 ## Reprise mobile du 15 décembre 2026
@@ -75,7 +75,7 @@ Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md
 
 ### Priorités proposées pour la bêta
 
-1. **Notifications à distance.** Configurer APNs et FCM pour recevoir les nouveautés application fermée. Vérifier le consentement, le changement de compte, la déconnexion et les blocages.
+1. **Notifications à distance.** Renseigner les identifiants [APNs et FCM du serveur](PUSH_SERVER.md), configurer les [applications mobiles](PUSH_MOBILE.md) et tester la livraison sur appareils physiques. Vérifier le consentement, le changement de compte, la déconnexion et les blocages avec deux comptes de test.
 2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
 
 ### Évolutions à arbitrer
