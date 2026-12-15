@@ -171,8 +171,8 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                             Text(dataSaverLabel, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 t(
-                                    "Charge les photos du fil à la demande et masque les images dans Explorer pour cette session.",
-                                    "Load feed photos on demand and hide Explore images for this session."
+                                    "Charge les photos du fil à la demande et masque les images dans Explorer sur cet appareil.",
+                                    "Load feed photos on demand and hide Explore images on this device."
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

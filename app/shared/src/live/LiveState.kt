@@ -9,7 +9,11 @@ import org.example.tinder.data.*
 import org.example.tinder.ui.*
 import kotlin.random.Random
 
-class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
+class LiveState(
+    val api: TinderApi,
+    private val scope: CoroutineScope,
+    private val preferences: DevicePreferences = MemoryPreferences
+) {
     internal val inbox = ActivityInbox(api)
     internal var noticeTarget by mutableStateOf<ActivityNotice?>(null)
     var restoring by mutableStateOf(api.isVibely && api.vault != null)
@@ -41,7 +45,13 @@ class LiveState(val api: TinderApi, private val scope: CoroutineScope) {
         } finally { restoring = false }
     }
 
-    var saveData by mutableStateOf(false)
+    private var dataSaver by mutableStateOf(preferences.get("dataSaver") ?: false)
+    var saveData: Boolean
+        get() = dataSaver
+        set(enabled) {
+            dataSaver = enabled
+            preferences.set("dataSaver",enabled)
+        }
     var verification by mutableStateOf<VerificationState?>(null)
     var showVerification by mutableStateOf(false)
     val canParticipate get() = verification?.status == VerificationStatus.APPROVED

@@ -29,6 +29,7 @@ import org.example.tinder.ui.*
 
 @Composable
 fun BackendApp(
+    preferences: DevicePreferences = MemoryPreferences,
     dark: Boolean = false,
     themeLabel: String = "Système",
     onToggleDark: () -> Unit = {},
@@ -38,7 +39,7 @@ fun BackendApp(
     val vault = rememberDeviceVault()
     val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey,
         useVibely = platformAuthEmulatorUrl() == null), vault = vault) }
-    val state = remember { LiveState(api, scope) }
+    val state = remember { LiveState(api, scope, preferences) }
     ErrorFeedback(state.actionFailures)
     val english = LocalEnglish.current
     SideEffect { api.english = english }

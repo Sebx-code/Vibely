@@ -47,6 +47,10 @@ Au démarrage, le client échange le jeton de renouvellement avec Supabase avant
 
 Les essais sur matériel doivent vérifier la fermeture forcée, le redémarrage, la déconnexion hors ligne et le verrouillage du téléphone. Références techniques [Supabase Auth](https://supabase.com/docs/guides/auth/sessions), [Android Keystore](https://developer.android.com/privacy-and-security/keystore) et [protection du trousseau iOS](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly).
 
+## Préférences locales
+
+Le thème système, clair ou sombre, le choix français ou anglais et l’économie de données s’appliquent à l’appareil, y compris à l’écran de connexion. Ils survivent à la déconnexion. Sans choix explicite, la langue et le thème suivent le système. Revenir au thème système supprime la surcharge. Android utilise un fichier SharedPreferences privé et iOS utilise NSUserDefaults. Les alertes restent gérées séparément par compte.
+
 ## Lecture et participation
 
 Vibely s’adresse aux 18–35 ans, sans condition d’études. Le profil nécessite une date de naissance déclarée, privée et non modifiable depuis l’édition du profil. Ktor vérifie la date à la création. PostgreSQL recalcule les droits à chaque accès, du 18ᵉ anniversaire inclus au 36ᵉ exclu, à l’heure de Douala. Hors de cette tranche, le statut `OUT_OF_RANGE` ferme le fil et les interactions. Le compte peut toujours être supprimé.
