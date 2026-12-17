@@ -2,6 +2,12 @@
 
 Le développement reste local, avec un projet Firebase de test distinct pour FCM depuis le 17 décembre. Aucun compte utilisateur exporté, aucune mise en production ni activation payante.
 
+## Préparation de la bêta privée
+
+Le serveur, la console et les appareils de développement utilisent Supabase local. Le projet Supabase gratuit de Paris (`eu-west-3`) a reçu les douze migrations jusqu’à `comment_targets`. Les versions horodatées attribuées à distance peuvent différer de celles du dépôt. Comparer les historiques par nom et contenu avant toute synchronisation par la CLI. Ne pas rejouer les migrations déjà appliquées.
+
+La [revue de sécurité](REVUE_BETA.md) décrit les corrections et leurs limites. La [configuration Render](RENDER.md) reste à déployer. Le paquet Android `com.sebxcode.vibely` est enregistré dans Firebase. Aucune invitation envoyée.
+
 ## Public et accès actuels
 
 Vibely accueille les 18–35 ans. La [vérification de l’âge](ARCHITECTURE.md#lecture-et-participation) remplace le parcours étudiant des livraisons précédentes. Les profils admissibles peuvent lire le fil avant vérification.
