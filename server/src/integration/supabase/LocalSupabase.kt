@@ -15,6 +15,7 @@ import com.sebxcode.vibely.server.exception.*
 
 interface CampusGateway {
     val publishableKey: String
+    val supabaseUrl: String? get() = null
     suspend fun deleteAccount(uid: UUID)
     suspend fun identify(jwt: String): UUID
     suspend fun upload(path: String, bytes: ByteArray)
@@ -23,15 +24,29 @@ interface CampusGateway {
 }
 
 internal class LocalSupabase(
-    private val origin: String,
+    origin: String,
     override val publishableKey: String,
-    private val storageKey: String
+    private val storageKey: String,
+    cloud: Boolean = false,
 ) : CampusGateway {
+    private val origin = origin.removeSuffix("/")
+    val projectRef = if (cloud) {
+        val match = Regex("https://([a-z0-9]{20})[.]supabase[.]co").matchEntire(this.origin)
+        requireNotNull(match) { "SUPABASE_URL doit indiquer l’origine HTTPS du projet Supabase." }.groupValues[1]
+    } else {
+        null
+    }
+    override val supabaseUrl = this.origin.takeIf { cloud }
+
     init {
-        require(origin in setOf("http://127.0.0.1:54321","http://localhost:54321"))
+        if (cloud) {
+            require(storageKey.startsWith("sb_secret_")) { "SUPABASE_SECRET_KEY doit contenir une clé secrète Supabase." }
+        } else {
+            require(origin in setOf("http://127.0.0.1:54321","http://localhost:54321"))
+        }
         require(publishableKey.isNotBlank() && storageKey.isNotBlank() && publishableKey != storageKey)
         require(publishableKey.startsWith("sb_publishable_") ||
-            runCatching { payload(publishableKey)["role"]?.jsonPrimitive?.content == "anon" }.getOrDefault(false))
+            (!cloud && runCatching { payload(publishableKey)["role"]?.jsonPrimitive?.content == "anon" }.getOrDefault(false)))
     }
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build()
     private fun payload(jwt: String): JsonObject {
@@ -43,7 +58,7 @@ internal class LocalSupabase(
     private suspend fun send(builder: HttpRequest.Builder): HttpResponse<ByteArray> = withContext(Dispatchers.IO) {
         try {
             http.send(builder.timeout(Duration.ofSeconds(12)).build(), HttpResponse.BodyHandlers.ofByteArray())
-        } catch (_: java.io.IOException) { throw ExternalServiceException("Service local indisponible.") }
+        } catch (_: java.io.IOException) { throw ExternalServiceException("Service Supabase indisponible.") }
     }
 
     // Auth checks the signature using the project's actual signing configuration.

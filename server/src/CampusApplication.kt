@@ -12,15 +12,61 @@ import com.sebxcode.vibely.server.integration.supabase.*
 import com.sebxcode.vibely.server.repository.CampusDatabase
 import com.sebxcode.vibely.server.service.ActivityPush
 import com.sebxcode.vibely.server.service.CampusService
+import java.nio.file.Path
+import java.util.UUID
+
+internal enum class CampusDeployment(val host: String) {
+    LOCAL("127.0.0.1"),
+    RENDER("0.0.0.0");
+
+    fun port(env: (String) -> String?): Int {
+        val name = if (this == RENDER) "PORT" else "VIBELY_PORT"
+        val value = env(name) ?: if (this == LOCAL) "8082" else throw IllegalArgumentException("Variable manquante : $name")
+        return requireNotNull(value.toIntOrNull()?.takeIf { it in 1..65535 }) { "Port invalide : $name" }
+    }
+
+    companion object {
+        fun fromEnvironment(env: (String) -> String?): CampusDeployment = when (env("VIBELY_DEPLOYMENT")) {
+            null, "local" -> LOCAL
+            "render" -> RENDER
+            else -> throw IllegalArgumentException("VIBELY_DEPLOYMENT invalide")
+        }
+    }
+}
 
 internal fun startCampus() {
-    fun required(key: String) = requireNotNull(System.getenv(key)) { "Variable manquante : $key" }
-    val gateway = LocalSupabase(required("SUPABASE_URL"),required("SUPABASE_PUBLISHABLE_KEY"),required("SUPABASE_SECRET_KEY"))
-    val db = CampusDatabase(System.getenv("VIBELY_DB_URL") ?: "jdbc:postgresql://127.0.0.1:54322/postgres",
-        System.getenv("VIBELY_DB_USER") ?: "postgres",required("VIBELY_DB_PASSWORD"))
+    val env: (String) -> String? = System::getenv
+    fun required(key: String) = requireNotNull(env(key)?.takeUnless(String::isBlank)) { "Variable manquante : $key" }
+    val deployment = CampusDeployment.fromEnvironment(env)
+    val port = deployment.port(env)
+    val gateway = LocalSupabase(
+        required("SUPABASE_URL"),
+        required("SUPABASE_PUBLISHABLE_KEY"),
+        required("SUPABASE_SECRET_KEY"),
+        cloud = deployment == CampusDeployment.RENDER,
+    )
+    val projectRef = gateway.projectRef
+    val db = if (projectRef == null) {
+        CampusDatabase(
+            env("VIBELY_DB_URL") ?: "jdbc:postgresql://127.0.0.1:54322/postgres",
+            env("VIBELY_DB_USER") ?: "postgres",
+            required("VIBELY_DB_PASSWORD"),
+        )
+    } else {
+        CampusDatabase.forSupabase(
+            required("VIBELY_DB_URL"),
+            required("VIBELY_DB_USER"),
+            required("VIBELY_DB_PASSWORD"),
+            projectRef,
+            Path.of(required("VIBELY_DB_ROOT_CERT")),
+        )
+    }
     try {
+        if (projectRef != null) {
+            runBlocking { db.tx(UUID(0, 0)) { value("select id from private.profiles where false") } }
+        }
         val push = ActivityPush.configured()
-        embeddedServer(Netty,port = System.getenv("VIBELY_PORT")?.toInt() ?: 8082, host="127.0.0.1") {
+        embeddedServer(Netty, port = port, host = deployment.host) {
             campusModule(db,gateway,push)
             launch {
                 while (isActive) {
@@ -46,8 +92,17 @@ internal fun Application.campusModule(db: CampusDatabase,gateway: CampusGateway,
     configureStatusPages()
     configureRequestLimits()
     routing {
-        get("/health") { call.respondText("Vibely") }
-        get("/api/mobile-config") { call.respond(mapOf("publishableKey" to gateway.publishableKey)) }
+        campusBootstrapRoutes(gateway)
         campusRoutes(CampusService(db,gateway,push),gateway)
+    }
+}
+
+internal fun Route.campusBootstrapRoutes(gateway: CampusGateway) {
+    get("/health") { call.respondText("Vibely") }
+    get("/api/mobile-config") {
+        call.respond(buildMap {
+            put("publishableKey", gateway.publishableKey)
+            gateway.supabaseUrl?.let { put("supabaseUrl", it) }
+        })
     }
 }

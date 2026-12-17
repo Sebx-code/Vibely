@@ -2,22 +2,57 @@ package com.sebxcode.vibely.server.repository
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import java.nio.file.Files
+import java.nio.file.Path
 import java.sql.*
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.sebxcode.vibely.server.exception.*
 
-internal class CampusDatabase(url: String, user: String, password: String) : AutoCloseable {
-    init { require(url.matches(Regex("jdbc:postgresql://(localhost|127[.]0[.]0[.]1):[0-9]{1,5}/postgres"))) }
-    private val pool = HikariDataSource(HikariConfig().apply {
+internal fun campusDatabaseConfig(
+    url: String,
+    user: String,
+    password: String,
+    projectRef: String? = null,
+    rootCertificate: Path? = null,
+): HikariConfig {
+    val certificate = if (projectRef == null) {
+        require(url.matches(Regex("jdbc:postgresql://(localhost|127[.]0[.]0[.]1):[0-9]{1,5}/postgres")))
+        null
+    } else {
+        require(url.matches(Regex("jdbc:postgresql://[a-z0-9][a-z0-9-]*[.]pooler[.]supabase[.]com:5432/postgres"))) {
+            "VIBELY_DB_URL doit indiquer le Session pooler Supabase sur le port 5432."
+        }
+        require(user == "vibely_backend.$projectRef") { "VIBELY_DB_USER doit indiquer le rôle dédié au projet." }
+        requireNotNull(rootCertificate?.takeIf { Files.isRegularFile(it) && Files.isReadable(it) }) {
+            "VIBELY_DB_ROOT_CERT doit indiquer un fichier de certificat CA lisible."
+        }
+    }
+    return HikariConfig().apply {
         jdbcUrl = url
         username = user
         this.password = password
         maximumPoolSize = 5
         minimumIdle = 1
         connectionTimeout = 5000
-    })
+        if (certificate != null) {
+            addDataSourceProperty("sslmode", "verify-full")
+            addDataSourceProperty("sslrootcert", certificate.toString())
+            addDataSourceProperty("gssEncMode", "disable")
+        }
+    }
+}
+
+internal class CampusDatabase private constructor(config: HikariConfig) : AutoCloseable {
+    constructor(url: String, user: String, password: String) : this(campusDatabaseConfig(url, user, password))
+
+    companion object {
+        fun forSupabase(url: String, user: String, password: String, projectRef: String, rootCertificate: Path) =
+            CampusDatabase(campusDatabaseConfig(url, user, password, projectRef, rootCertificate))
+    }
+
+    private val pool = HikariDataSource(config)
     override fun close() = pool.close()
     suspend fun <T> tx(actor: UUID, block: CampusQueries.() -> T): T = withContext(Dispatchers.IO) {
         try {

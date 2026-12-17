@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: vibely-api
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: VIBELY_DEPLOYMENT
+        value: render
+      - key: VIBELY_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        value: https://jjrccndwxqgcvgwihtil.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: VIBELY_DB_URL
+        sync: false
+      - key: VIBELY_DB_USER
+        value: vibely_backend.jjrccndwxqgcvgwihtil
+      - key: VIBELY_DB_PASSWORD
+        sync: false
+      - key: VIBELY_DB_ROOT_CERT
+        value: /etc/secrets/supabase-ca.crt
