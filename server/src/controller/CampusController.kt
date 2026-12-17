@@ -115,6 +115,17 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         put("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),true); call.done() }
         delete("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),false); call.done() }
         post("/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,call.receive<NewPost>())) }
+        get("/photos/post/{id}/{position}") {
+            call.respondBytes(service.albumPhoto(call.actor(),call.id(),
+                requireNotNull(call.parameters["position"]?.toIntOrNull())),ContentType.Image.JPEG)
+        }
+        post("/feed/album") {
+            val actor = call.actor()
+            val limit = MAX_ALBUM_BYTES + MAX_ALBUM_HEADER
+            val bytes = call.receiveChannel().readBuffer(limit.toLong()+1).readByteArray()
+            require(bytes.size <= limit)
+            call.respond(HttpStatusCode.Created,service.publishAlbum(actor,bytes))
+        }
         post("/feed/photo") {
             val actor = call.actor()
             val caption = call.request.headers["X-Post-Caption"].orEmpty().decodeURLQueryComponent()

@@ -11,7 +11,9 @@ internal fun CampusQueries.feed(
     select p.id,a.name,p.body,p.created_at,p.media_path,
         (select count(*) from private.post_reactions where post_id=p.id),
         exists(select 1 from private.post_reactions where post_id=p.id and user_id=?),
-        p.image_alt,p.sensitive,s.post_id is not null
+        p.image_alt,p.sensitive,s.post_id is not null,
+        (select json_agg(json_build_object('path','/api/photos/post/'||p.id||'/'||f.position,'alt',f.alt)
+            order by f.position) from private.post_photos f where f.post_id=p.id)
     from public.posts p join private.profiles a on p.author_id=a.id
     left join private.saved_posts s on s.post_id=p.id and s.user_id=? and p.circle_id is null and ?::boolean
     where not p.hidden and p.circle_id is not distinct from ?::uuid and private.connected(?,p.author_id)
@@ -21,7 +23,8 @@ internal fun CampusQueries.feed(
 """,uid,uid,includeSaved,circle,uid,savedOnly,before,before,single,single) {
     CommunityPost(getString(1),getString(2),getString(3),getTimestamp(4).time,
         getString(5)?.let { "/api/photos/post/"+getString(1) },getInt(6),getBoolean(7),
-        getString(8),getBoolean(9),getBoolean(10))
+        getString(8),getBoolean(9),getBoolean(10),
+        getString(11)?.let { Json.decodeFromString<List<PostPhoto>>(it) }.orEmpty())
 }
 internal fun CampusQueries.lockPublicPost(id: UUID) = value("""
     select p.id from public.posts p

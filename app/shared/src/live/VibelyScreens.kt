@@ -199,32 +199,45 @@ internal fun CreatePost(state: LiveState) {
     val en = LocalEnglish.current
     val haptic = LocalHapticFeedback.current
     var draft by remember { mutableStateOf("") }
-    var photo by remember { mutableStateOf<PickedPhoto?>(null) }
-    var alt by remember { mutableStateOf("") }
+    val photos = remember { mutableStateListOf<Pair<PickedPhoto,String>>() }
     var sensitive by remember { mutableStateOf(false) }
-    val picker = rememberPhotoPicker({ photo = it; alt = "" }, { state.error = it })
+    val picker = rememberPhotoPicker({ picked ->
+        if (picked != null && photos.size < 4) {
+            if (photos.sumOf { it.first.bytes.size } + picked.bytes.size > org.example.tinder.api.MAX_ALBUM_BYTES)
+                state.error = if (en) "Choose up to 12 MB of photos." else "Choisis au maximum 12 Mo de photos."
+            else photos.add(picked to "")
+        }
+    }, { state.error = it })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(t("Tu racontes quoi ?", "What’s on your mind?"), style = MaterialTheme.typography.headlineMedium)
         Text(t("Tout le monde sur Vibely peut lire ce post, même sans vérification. Pour rester entre potes, publie dans un cercle privé.", "Anyone on Vibely can read this, even before verification. To keep it between friends, post in a private circle."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         VField(draft, { if (it.length <= 500) draft = it }, Modifier.fillMaxWidth().heightIn(min = 150.dp), label = { Text(t("Ton post", "Your post")) }, supportingText = { Text("${draft.length}/500") }, enabled = !state.busy)
         if (state.api.isVibely) {
-            VOutlinedButton(onClick = picker, enabled = !state.busy) { Text(if (photo == null) t("Ajouter une photo", "Add a photo") else t("Changer la photo", "Change photo")) }
-            photo?.let {
-                Text(it.fileName)
-                VField(alt, { value -> if (value.length <= 300) alt = value }, Modifier.fillMaxWidth(),
-                    label = { Text(t("Description de la photo (facultatif)", "Photo description (optional)")) },
+            photos.forEachIndexed { index, (photo, alt) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${index+1}. ${photo.fileName}", Modifier.weight(1f), maxLines = 2)
+                    VTextButton({ photos.removeAt(index) }, enabled = !state.busy) { Text(t("Retirer", "Remove")) }
+                }
+                VField(alt, { value -> if (value.length <= 300) photos[index] = photo to value },
+                    Modifier.fillMaxWidth(), label = { Text(t("Description de la photo", "Photo description") + " ${index+1}") },
                     supportingText = { Text(t("Pour les lecteurs d’écran", "For screen readers") + " · ${alt.length}/300") },
                     enabled = !state.busy)
-                VTextButton({ photo = null; alt = "" }, enabled = !state.busy) { Text(t("Retirer la photo", "Remove photo")) }
+            }
+            if (photos.size < 4) VOutlinedButton(onClick = picker, enabled = !state.busy) {
+                Text(t("Ajouter une photo", "Add photo") + " · ${photos.size}/4")
             }
             SensitiveSwitch(sensitive, !state.busy) { sensitive = it }
         }
-        VButton(enabled = (draft.isNotBlank() || photo != null) && !state.busy, onClick = { state.action {
-            val post = if (photo != null && state.api.isVibely) state.api.publishPhoto(draft.trim(), photo!!, alt, sensitive) else state.api.publish(draft.trim(), sensitive)
+        VButton(enabled = (draft.isNotBlank() || photos.isNotEmpty()) && !state.busy, onClick = { state.action {
+            val post = when (photos.size) {
+                0 -> state.api.publish(draft.trim(), sensitive)
+                1 -> state.api.publishPhoto(draft.trim(), photos.first().first, photos.first().second, sensitive)
+                else -> state.api.publishAlbum(draft.trim(), photos.toList(), sensitive)
+            }
             state.arrivingPostId = post.id
             state.feed = listOf(post) + state.feed
             draft = ""
-            photo = null
+            photos.clear()
             state.destination = Destination.Feed
             state.notice = if (en) "It’s live." else "C’est publié."
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

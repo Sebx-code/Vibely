@@ -405,6 +405,21 @@ class CampusIntegrationTest {
                 )) {
                     assertEquals(HttpStatusCode.BadRequest, request(HttpMethod.Post, "/api/feed/photo", author, jpeg, headers).status)
                 }
+                val albumBytes = org.example.tinder.api.packAlbum(org.example.tinder.api.NewPost("", true),
+                    listOf(jpeg,jpeg),listOf("Couverture","Détail"))
+                val albumRoute = "/api/feed/album"
+                assertEquals(HttpStatusCode.Forbidden,request(HttpMethod.Post,albumRoute,reader,albumBytes).status)
+                assertEquals(HttpStatusCode.BadRequest,request(HttpMethod.Post,albumRoute,author,albumBytes.dropLast(1).toByteArray()).status)
+                val albumResponse = request(HttpMethod.Post,albumRoute,author,albumBytes)
+                assertEquals(HttpStatusCode.Created,albumResponse.status)
+                val album = Json.decodeFromString<CommunityPost>(albumResponse.bodyAsText())
+                assertEquals("Couverture",album.imageAlt)
+                assertEquals("Détail",album.extraPhotos.single().alt)
+                assertTrue(album.sensitive)
+                assertEquals(album,detail(album.id,reader))
+                val secondPhoto = album.extraPhotos.single().path
+                assertEquals(HttpStatusCode.OK,request(HttpMethod.Get,secondPhoto,reader).status)
+                assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,secondPhoto.dropLast(1)+"3",reader).status)
                 val photo = request(HttpMethod.Post, "/api/feed/photo", author, jpeg, photoHeaders)
                 assertEquals(HttpStatusCode.Created, photo.status)
                 val photoPost = Json.decodeFromString<CommunityPost>(photo.bodyAsText())
@@ -455,6 +470,7 @@ class CampusIntegrationTest {
                 assertEquals(HttpStatusCode.NoContent, block.status)
                 assertTrue(saved().isEmpty())
                 assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/${photoPost.id}").status)
+                assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,secondPhoto).status)
                 bookmark(photoPost.id, HttpStatusCode.NotFound)
                 bookmark(photoPost.id, HttpStatusCode.NotFound, method = HttpMethod.Delete)
             }

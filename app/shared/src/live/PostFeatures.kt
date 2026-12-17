@@ -3,6 +3,9 @@ package org.example.tinder.live
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.*
+import org.example.tinder.api.PostPhoto
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,10 +71,26 @@ internal fun PostBody(state: LiveState, post: CommunityPost, actions: @Composabl
     if (post.sensitive) VTextButton({ revealed = false }) { Text(t("Masquer le contenu", "Hide content")) }
     if (post.text.isNotBlank()) Text(post.text, style = MaterialTheme.typography.bodyLarge)
     post.imagePath?.let { path ->
-        var load by remember(post.id, state.saveData) { mutableStateOf(!state.saveData) }
-        if (load) LivePhoto(path, post.author, Modifier.fillMaxWidth().height(220.dp).clip(VibeShape.action),
-            imageAlt = post.imageAlt)
-        else VOutlinedButton({ load = true }) { Text(t("Charger la photo", "Load photo")) }
+        val photos = listOf(PostPhoto(path,post.imageAlt)) + post.extraPhotos
+        val pager = rememberPagerState { photos.size }
+        val scope = rememberCoroutineScope()
+        HorizontalPager(pager, Modifier.fillMaxWidth(), key = { photos[it].path }) { index ->
+            val photo = photos[index]
+            var load by remember(photo.path, state.saveData) { mutableStateOf(!state.saveData) }
+            if (load) LivePhoto(photo.path, post.author, Modifier.fillMaxWidth().height(220.dp).clip(VibeShape.action),
+                imageAlt = photo.alt)
+            else VOutlinedButton({ load = true }) { Text(t("Charger la photo", "Load photo")) }
+        }
+        if (photos.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            VTextButton({ scope.launch { pager.scrollToPage(pager.currentPage-1) } }, enabled = pager.currentPage > 0) {
+                Text(t("Précédente", "Previous"))
+            }
+            Text("${pager.currentPage + 1} / ${photos.size}")
+            VTextButton({ scope.launch { pager.scrollToPage(pager.currentPage+1) } }, enabled = pager.currentPage < photos.lastIndex) {
+                Text(t("Suivante", "Next"))
+            }
+        }
     }
     actions()
 }

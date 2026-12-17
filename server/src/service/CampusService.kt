@@ -174,6 +174,37 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         val path = "post-media/$actor/$id.jpg"
         return upload(path,photo) { save(path) }
     }
+    suspend fun albumPhoto(actor: UUID, id: UUID, position: Int): ByteArray {
+        require(position in 2..4)
+        val path = reader(actor) { verified ->
+            readablePost(id,verified)
+            value("select path from private.post_photos where post_id=? and position=?",id,position) ?: absent()
+        }
+        return gateway.download(path)
+    }
+
+    suspend fun publishAlbum(actor: UUID, bytes: ByteArray): CommunityPost {
+        participant(actor) { }
+        val (header, photos) = unpackAlbum(bytes)
+        val text = header.post.text.trim()
+        require(text.length <= 500)
+        val id = UUID.randomUUID()
+        val paths = photos.map { "post-media/$actor/${UUID.randomUUID()}.jpg" }
+        val alt = header.descriptions.map { it.trim().ifEmpty { null } }
+        // Each upload owns cleanup if a later image or the final transaction fails.
+        suspend fun store(index: Int): CommunityPost {
+            if (index < photos.size) return upload(paths[index],photos[index]) { store(index+1) }
+            return participant(actor) {
+                publish(id,null,text,paths.first(),alt.first(),header.post.sensitive)
+                for (i in 1 until photos.size) write(
+                    "insert into private.post_photos(post_id,position,path,alt) values(?,?,?,?)",
+                    id,i+1,paths[i],alt[i])
+                feed(null,null,id).single()
+            }
+        }
+        return store(0)
+    }
+
     suspend fun comments(actor: UUID,id: UUID) = reader(actor) { readablePost(id, it); comments(id) }
     suspend fun comment(actor: UUID,id: UUID,text: String) = participant(actor) {
         post(id) ?: absent(); require(text.trim().length in 1..500); comment(id,text.trim())

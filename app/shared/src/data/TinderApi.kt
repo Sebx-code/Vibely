@@ -304,6 +304,17 @@ class TinderApi(
         json.decodeFromString(request(HttpMethod.Get,"/api/feed/${id(postId)}/comments"))
     suspend fun comment(postId: String,text: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewPost(text))) }
     suspend fun reportPost(postId: String,reason: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/report",json.encodeToJsonElement(NewPost(reason))) }
+    suspend fun publishAlbum(text: String, photos: List<Pair<PickedPhoto,String>>, sensitive: Boolean): CommunityPost {
+        val body = packAlbum(NewPost(text,sensitive),photos.map { it.first.bytes },photos.map { it.second })
+        val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/album") {
+            bearerAuth(token())
+            contentType(ContentType.Application.OctetStream)
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value,copy("Album non publié.", "Couldn’t post album."))
+        return json.decodeFromString(response.bodyAsText())
+    }
+
     suspend fun publishPhoto(text: String, photo: PickedPhoto, imageAlt: String = "", sensitive: Boolean = false): CommunityPost {
         require(photo.bytes.size in 1..MAX_PICKED_PHOTO_BYTES)
         val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/photo") {
