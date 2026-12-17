@@ -97,6 +97,7 @@ class CampusChatAttachmentIntegrationTest {
 }
 
 private class ChatTestGateway : CampusGateway {
+    override val publishableKey = "test-publishable"
     override suspend fun identify(jwt: String): UUID = UUID.fromString(jwt)
     override suspend fun deleteAccount(uid: UUID): Unit = error("Unexpected account deletion")
     override suspend fun upload(path: String, bytes: ByteArray): Unit = error("Unexpected storage write")
