@@ -201,6 +201,7 @@ fun LiveMessages(state: LiveState) {
                             Text(
                                 when {
                                     conversation.lastMessageType == "IMAGE" -> t("Photo", "Photo")
+                                    conversation.lastMessageType == "AUDIO" -> t("Message vocal", "Voice message")
                                     sharedPostId(conversation.lastMessage) != null -> t("Publication partagée", "Shared post")
                                     else -> conversation.lastMessage ?: t("Démarrer la conversation", "Start a conversation")
                                 },
@@ -224,6 +225,7 @@ fun LiveMessages(state: LiveState) {
         return
     }
 
+    val voicePlayback = key(selected.id, state.api.session?.uid) { rememberChatVoicePlayback(state) }
     val listState = rememberLazyListState()
     LaunchedEffect(selected.id) {
         while (true) {
@@ -297,6 +299,7 @@ fun LiveMessages(state: LiveState) {
                     val postId = if (message.messageType == "TEXT") sharedPostId(message.content) else null
                     if (postId != null) SharedPostLink(state, postId)
                     else if (message.messageType == "IMAGE" && state.api.isVibely) ChatPhoto(state.api, message)
+                    else if (message.messageType == "AUDIO" && state.api.isVibely) ChatVoiceMessage(state.api, message, voicePlayback)
                     else Text(
                         if (message.messageType == "TEXT") message.content else t("Pièce jointe", "Attachment"),
                         Modifier.padding(
@@ -352,7 +355,7 @@ fun LiveMessages(state: LiveState) {
         }
         HorizontalDivider()
         if (state.api.isVibely && state.canParticipate) {
-            key(selected.id, state.api.session?.uid) { ChatAttachmentComposer(state, selected.id) }
+            key(selected.id, state.api.session?.uid) { ChatAttachmentComposer(state, selected.id, voicePlayback) }
         }
         Surface(color = MaterialTheme.colorScheme.surface) {
             Row(

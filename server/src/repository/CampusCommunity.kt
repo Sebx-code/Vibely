@@ -89,8 +89,9 @@ internal fun CampusQueries.conversations() = rows("""
         getString(6)?.let { "/api/photos/avatar/$it" }),getString(4),getTimestamp(5)?.toInstant()?.toString(),getString(7))
 }
 private fun ResultSet.message() = MessageResponse(getString(1),getString(2),getString(3),getString(7),
-    getString(4),getTimestamp(5).toInstant().toString(),getTimestamp(6)?.toInstant()?.toString())
-private const val columns = "id,conversation_id,sender_id,content,sent_at,read_at,message_type"
+    getString(4),getTimestamp(5).toInstant().toString(),getTimestamp(6)?.toInstant()?.toString(),
+    getInt(8).let { if (wasNull()) null else it })
+private const val columns = "id,conversation_id,sender_id,content,sent_at,read_at,message_type,audio_duration_millis"
 internal fun CampusQueries.messages(id: UUID) = rows("""
     select $columns from public.messages where conversation_id=? order by sent_at desc,id desc limit 60
 """,id) { message() }
@@ -101,12 +102,13 @@ internal fun CampusQueries.saveMessage(
     content: String,
     key: String,
     kind: String,
+    audioDurationMillis: Int? = null,
     onInsert: (UUID) -> Unit = {}
 ): MessageResponse {
     val inserted = rows("""
-        insert into public.messages(conversation_id,sender_id,content,client_id,message_type) values(?,?,?,?,?)
+        insert into public.messages(conversation_id,sender_id,content,client_id,message_type,audio_duration_millis) values(?,?,?,?,?,?)
         on conflict(sender_id,conversation_id,client_id) do nothing returning $columns
-    """, chat, uid, content, key, kind) { message() }.singleOrNull()
+    """, chat, uid, content, key, kind, audioDurationMillis) { message() }.singleOrNull()
     if (inserted != null) {
         onInsert(UUID.fromString(inserted.id))
         return inserted

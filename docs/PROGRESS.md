@@ -32,7 +32,7 @@ L’équipe Apple disponible est une équipe personnelle gratuite. Aucun identif
 
 ## Publications et conversations du 17 décembre 2026
 
-Le fil propose des [carrousels, vidéos MP4, réponses et mentions](POST_MEDIA.md). Les conversations peuvent recevoir des photos privées. Les nouvelles migrations sont à appliquer avant de démarrer la nouvelle version du serveur. Vérifier la lecture des médias sur appareils physiques, notamment avec un réseau lent et le mode économie de données.
+Le fil propose des [carrousels, vidéos MP4, réponses et mentions](POST_MEDIA.md). Les conversations acceptent les photos privées et, sur Android et iOS, les messages vocaux privés de 60 secondes maximum avec écoute du brouillon avant l’envoi. Les nouvelles migrations sont à appliquer avant de démarrer la nouvelle version du serveur. Vérifier la lecture des médias sur appareils physiques, notamment avec un réseau lent et le mode économie de données.
 
 ## Repères Git
 

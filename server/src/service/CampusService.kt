@@ -325,9 +325,10 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         require(key.length in 1..100)
         participant(actor) { requireChat(chat) }
         val payload = withContext(Dispatchers.Default) { kind.prepare(input) }
+        val duration = if (kind == ChatAttachmentKind.AUDIO) VoiceWav.durationMillis(payload) else null
         return participant(actor) {
             requireChat(chat)
-            val sent = saveAttachment(chat, key, kind.name, kind.label, payload)
+            val sent = saveAttachment(chat, key, kind.name, kind.label, payload, duration)
             if (sent.messageType != kind.name ||
                 attachment(chat, UUID.fromString(sent.id))?.second?.contentEquals(payload) != true) conflict()
             sent

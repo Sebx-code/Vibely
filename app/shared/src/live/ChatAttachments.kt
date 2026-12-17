@@ -14,22 +14,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.example.tinder.api.MessageResponse
+import org.example.tinder.api.VOICE_MAX_SECONDS
+import org.example.tinder.api.VoiceWav
 import org.example.tinder.data.ChatAttachment
 import org.example.tinder.data.ChatMedia
 import org.example.tinder.data.TinderApi
+import org.example.tinder.data.VoiceCaptureFailure
+import org.example.tinder.data.rememberChatVoiceRecorder
 import org.example.tinder.data.rememberPhotoPicker
 import org.example.tinder.ui.VButton
 import org.example.tinder.ui.VTextButton
 import org.example.tinder.ui.t
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import kotlin.time.TimeSource
 
 @Composable
-internal fun ChatAttachmentComposer(state: LiveState, chat: String) {
+internal fun ChatAttachmentComposer(state: LiveState, chat: String, playback: ChatVoicePlayback) {
     var draft by remember { mutableStateOf<ChatAttachment?>(null) }
+    var startedAt by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var elapsed by remember { mutableIntStateOf(0) }
     val owner = state.api.session?.uid
     val current = { state.selected?.id == chat && state.api.session?.uid == owner }
     val pick = rememberPhotoPicker(
@@ -46,21 +56,93 @@ internal fun ChatAttachmentComposer(state: LiveState, chat: String) {
             if (current()) state.error = state.api.copy("Impossible d’importer cette photo (5 Mo maximum).", "Can’t import this photo (up to 5 MB).")
         }
     )
+    val recorder = rememberChatVoiceRecorder(
+        onStart = {
+            playback.recording = true
+            elapsed = 0
+            startedAt = TimeSource.Monotonic.markNow()
+        },
+        onComplete = { wav ->
+            startedAt = null
+            playback.recording = false
+            if (current()) draft = ChatAttachment(ChatMedia.AUDIO, wav, ChatMedia.AUDIO.mime)
+        },
+        onFailure = { failure ->
+            startedAt = null
+            playback.recording = false
+            if (current()) state.error = when (failure) {
+                VoiceCaptureFailure.PERMISSION -> state.api.copy(
+                    "Autorise le microphone dans les réglages de Vibely pour enregistrer un message.",
+                    "Allow microphone access in Vibely’s settings to record a message."
+                )
+                VoiceCaptureFailure.RECORDING -> state.api.copy("Enregistrement interrompu.", "Recording interrupted.")
+                VoiceCaptureFailure.TOO_SHORT -> state.api.copy("Enregistre un message un peu plus long.", "Record a slightly longer message.")
+            }
+        }
+    )
+    val recording = startedAt
+    LaunchedEffect(recording) {
+        if (recording != null) {
+            while (true) {
+                elapsed = recording.elapsedNow().inWholeSeconds.toInt().coerceAtMost(VOICE_MAX_SECONDS)
+                if (elapsed == VOICE_MAX_SECONDS) {
+                    recorder?.finish()
+                    break
+                }
+                delay(200)
+            }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        recorder?.cancel()
+        startedAt = null
+        playback.recording = false
+    }
+
     val attachment = draft
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        if (attachment == null) {
-            VTextButton(pick, enabled = !state.busy) { Text(t("Ajouter une photo", "Add photo")) }
-        } else {
-            Text(t("Photo sélectionnée", "Photo selected"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            VTextButton({ draft = null }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
-            VButton(
-                { state.sendChatAttachment(chat, attachment) { draft = null } },
-                enabled = !state.busy
-            ) { Text(t("Envoyer", "Send")) }
+        when {
+            recording != null -> {
+                Text(t("Enregistrement · ${voiceTime(elapsed * 1000)}", "Recording · ${voiceTime(elapsed * 1000)}"),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                VTextButton({ recorder?.finish() }) { Text(t("Terminer", "Finish")) }
+                VTextButton({
+                    recorder?.cancel()
+                    startedAt = null
+                    playback.recording = false
+                }) { Text(t("Annuler", "Cancel")) }
+            }
+            attachment == null -> {
+                VTextButton(pick, enabled = !state.busy) { Text(t("Ajouter une photo", "Add photo")) }
+                if (recorder != null) {
+                    VTextButton({
+                        playback.stop()
+                        recorder.start()
+                    }, enabled = !state.busy) { Text(t("Enregistrer un vocal", "Record voice message")) }
+                }
+            }
+            else -> {
+                if (attachment.kind == ChatMedia.AUDIO) {
+                    ChatVoiceButton(attachment.key, VoiceWav.durationMillis(attachment.bytes), playback) { attachment.bytes }
+                } else {
+                    Text(t("Photo sélectionnée", "Photo selected"), style = MaterialTheme.typography.bodyMedium)
+                }
+                VTextButton({
+                    if (playback.current == attachment.key) playback.stop()
+                    draft = null
+                }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
+                VButton(
+                    {
+                        if (playback.current == attachment.key) playback.stop()
+                        state.sendChatAttachment(chat, attachment) { draft = null }
+                    },
+                    enabled = !state.busy
+                ) { Text(t("Envoyer", "Send")) }
+            }
         }
     }
 }

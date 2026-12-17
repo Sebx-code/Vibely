@@ -81,3 +81,15 @@ Le client récupère les octets auprès de
 `GET /api/conversations/{id}/messages/{mid}/attachment` avec sa session.
 Seuls les deux participants vérifiés d’une conversation active peuvent accéder à
 la pièce jointe. La réponse utilise `Cache-Control: private, no-store`.
+
+## Messages vocaux Vibely
+
+Sur Android et iOS, le bouton d’enregistrement demande l’accès au microphone au premier
+usage. Le brouillon peut être écouté, envoyé ou annulé. L’app arrête l’enregistrement
+lorsqu’elle quitte la conversation ou passe en arrière-plan.
+
+`POST /api/conversations/{id}/messages/attachments/audio` accepte un WAV PCM mono
+16 bits à 16 kHz, de 250 ms à 60 secondes, avec `Content-Type: audio/wav` et le
+même en-tête de déduplication que pour les photos. L’API retire les métadonnées WAV
+et renvoie un message `AUDIO` avec sa durée dans `audioDurationMillis`. Le téléchargement
+utilise la même route et les mêmes contrôles d’accès que pour les photos.

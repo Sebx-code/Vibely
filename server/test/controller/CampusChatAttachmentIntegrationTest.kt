@@ -14,13 +14,15 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 import kotlinx.serialization.json.Json
 import org.example.tinder.api.MessageResponse
+import org.example.tinder.api.VOICE_SAMPLE_RATE
+import org.example.tinder.api.VoiceWav
 import org.example.tinder.server.campusModule
 import org.example.tinder.server.integration.supabase.CampusGateway
 import org.example.tinder.server.repository.CampusDatabase
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class CampusChatAttachmentIntegrationTest {
-    @Test fun photosAreIdempotentAndRequireAnActiveConversationForEveryRead() {
+    @Test fun attachmentsAreIdempotentAndRequireAnActiveConversationForEveryRead() {
         val url = System.getenv("VIBELY_TEST_DB_URL")
         val password = System.getenv("VIBELY_TEST_DB_PASSWORD")
         assumeTrue(!url.isNullOrBlank() && !password.isNullOrBlank(), "Run tests/vibely/ktor.sh")
@@ -78,9 +80,31 @@ class CampusChatAttachmentIntegrationTest {
                 assertEquals(HttpStatusCode.NotFound, client.get("/api/conversations/$anotherChat/messages/${message.id}/attachment") {
                     bearerAuth(sender.toString())
                 }.status)
+                val wav = VoiceWav.encode(ByteArray(VOICE_SAMPLE_RATE * 2))
+                suspend fun voiceUpload(payload: ByteArray, key: String) = client.post("$root/attachments/audio") {
+                    bearerAuth(sender.toString())
+                    header("X-Client-Message-Id", key)
+                    contentType(ContentType.parse("audio/wav"))
+                    setBody(payload)
+                }
+                assertEquals(HttpStatusCode.BadRequest, voiceUpload(photo, "audio-1").status)
+                assertEquals(HttpStatusCode.Conflict, voiceUpload(wav, "image-1").status)
+                val sentVoice = voiceUpload(wav, "audio-1")
+                assertEquals(HttpStatusCode.Created, sentVoice.status)
+                val voice = Json.decodeFromString<MessageResponse>(sentVoice.bodyAsText())
+                assertEquals("AUDIO", voice.messageType)
+                assertEquals(1000, voice.audioDurationMillis)
+                assertEquals(voice.id, Json.decodeFromString<MessageResponse>(voiceUpload(wav, "audio-1").bodyAsText()).id)
+                val voiceRoute = "$root/${voice.id}/attachment"
+                val audio = client.get(voiceRoute) { bearerAuth(recipient.toString()) }
+                assertEquals(HttpStatusCode.OK, audio.status)
+                assertEquals(ContentType.parse("audio/wav"), audio.contentType())
+                assertContentEquals(wav, audio.body<ByteArray>())
+
                 sql("insert into private.blocked_users(owner_id,target) values('$recipient','$sender')")
                 assertEquals(HttpStatusCode.Forbidden, client.get(route) { bearerAuth(sender.toString()) }.status)
                 assertEquals(HttpStatusCode.Forbidden, client.get(route) { bearerAuth(recipient.toString()) }.status)
+                assertEquals(HttpStatusCode.Forbidden, client.get(voiceRoute) { bearerAuth(recipient.toString()) }.status)
             }
         } finally {
             db.close()

@@ -31,7 +31,9 @@
             </dict>
         </dict>
         <key>NSPhotoLibraryUsageDescription</key>
-        <string>Choisissez une photo pour votre profil ou votre justificatif d’âge.</string>
+        <string>Choisissez une photo pour votre profil, une conversation ou votre justificatif d’âge.</string>
+        <key>NSMicrophoneUsageDescription</key>
+        <string>Enregistre un message vocal lorsque tu actives le micro dans une conversation.</string>
         <key>UILaunchScreen</key>
         <dict />
         <key>UIApplicationSupportsIndirectInputEvents</key>

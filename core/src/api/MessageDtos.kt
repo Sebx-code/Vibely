@@ -17,7 +17,8 @@ data class MessageResponse(
     val messageType: String,
     val content: String,
     val sentAt: String,
-    val readAt: String? = null
+    val readAt: String? = null,
+    val audioDurationMillis: Int? = null
 )
 
 @Serializable
