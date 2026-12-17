@@ -74,7 +74,8 @@ internal class LocalSupabase(
     }
 
     private fun storage(path: String): HttpRequest.Builder {
-        require(path.matches(Regex("(age-verifications|student-verifications|post-media|avatars)/[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg")))
+        require(path.matches(Regex("post-media/[0-9a-f-]{36}/[0-9a-f-]{36}[.]mp4")) ||
+            path.matches(Regex("(age-verifications|student-verifications|post-media|avatars)/[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg")))
         return HttpRequest.newBuilder(URI("$origin/storage/v1/object/$path")).header("apikey",storageKey)
             .apply { if (!storageKey.startsWith("sb_secret_")) header("Authorization","Bearer $storageKey") }
     }
@@ -83,7 +84,7 @@ internal class LocalSupabase(
         return body()
     }
     override suspend fun upload(path: String, bytes: ByteArray) {
-        send(storage(path).header("Content-Type","image/jpeg").POST(HttpRequest.BodyPublishers.ofByteArray(bytes))).checked()
+        send(storage(path).header("Content-Type",if (path.endsWith(".mp4")) "video/mp4" else "image/jpeg").POST(HttpRequest.BodyPublishers.ofByteArray(bytes))).checked()
     }
     override suspend fun download(path: String) = send(storage(path)).checked()
     override suspend fun delete(path: String) {

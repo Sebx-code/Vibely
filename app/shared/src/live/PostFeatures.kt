@@ -92,6 +92,28 @@ internal fun PostBody(state: LiveState, post: CommunityPost, actions: @Composabl
             }
         }
     }
+    if (post.videoPath != null) key(post.id) {
+        var requested by remember { mutableStateOf(false) }
+        var video by remember { mutableStateOf<ByteArray?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        if (!requested) {
+            VOutlinedButton({ requested = true }) {
+                Text(if (failed) t("Réessayer la vidéo", "Retry video") else t("Charger la vidéo", "Load video"))
+            }
+        } else {
+            LaunchedEffect(post.id) {
+                try { video = state.api.loadVideo(post.id) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { failed = true; requested = false }
+            }
+            val clip = video
+            if (clip == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else org.example.tinder.data.VideoPlayer(clip,Modifier.fillMaxWidth())
+            VTextButton({ requested = false; video = null; failed = false }) {
+                Text(t("Fermer la vidéo", "Close video"))
+            }
+        }
+    }
     actions()
 }
 

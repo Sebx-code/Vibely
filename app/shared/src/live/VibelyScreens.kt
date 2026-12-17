@@ -200,6 +200,10 @@ internal fun CreatePost(state: LiveState) {
     val haptic = LocalHapticFeedback.current
     var draft by remember { mutableStateOf("") }
     val photos = remember { mutableStateListOf<Pair<PickedPhoto,String>>() }
+    var video by remember { mutableStateOf<ByteArray?>(null) }
+    val chooseVideo = org.example.tinder.data.rememberVideoPicker { bytes ->
+        if (bytes != null && photos.isEmpty()) video = bytes
+    }
     var sensitive by remember { mutableStateOf(false) }
     val picker = rememberPhotoPicker({ picked ->
         if (picked != null && photos.size < 4) {
@@ -223,13 +227,22 @@ internal fun CreatePost(state: LiveState) {
                     supportingText = { Text(t("Pour les lecteurs d’écran", "For screen readers") + " · ${alt.length}/300") },
                     enabled = !state.busy)
             }
-            if (photos.size < 4) VOutlinedButton(onClick = picker, enabled = !state.busy) {
+            if (photos.size < 4 && video == null) VOutlinedButton(onClick = picker, enabled = !state.busy) {
                 Text(t("Ajouter une photo", "Add photo") + " · ${photos.size}/4")
+            }
+            if (photos.isEmpty()) {
+                val clip = video
+                if (clip == null) VOutlinedButton(chooseVideo, enabled = !state.busy) {
+                    Text(t("Ajouter une vidéo MP4 · 10 Mo max.", "Add MP4 video · up to 10 MB"))
+                } else {
+                    org.example.tinder.data.VideoPlayer(clip,Modifier.fillMaxWidth())
+                    VTextButton({ video = null }, enabled = !state.busy) { Text(t("Retirer la vidéo", "Remove video")) }
+                }
             }
             SensitiveSwitch(sensitive, !state.busy) { sensitive = it }
         }
-        VButton(enabled = (draft.isNotBlank() || photos.isNotEmpty()) && !state.busy, onClick = { state.action {
-            val post = when (photos.size) {
+        VButton(enabled = (draft.isNotBlank() || photos.isNotEmpty() || video != null) && !state.busy, onClick = { state.action {
+            val post = video?.let { state.api.publishVideo(draft.trim(),it,sensitive) } ?: when (photos.size) {
                 0 -> state.api.publish(draft.trim(), sensitive)
                 1 -> state.api.publishPhoto(draft.trim(), photos.first().first, photos.first().second, sensitive)
                 else -> state.api.publishAlbum(draft.trim(), photos.toList(), sensitive)
@@ -238,6 +251,7 @@ internal fun CreatePost(state: LiveState) {
             state.feed = listOf(post) + state.feed
             draft = ""
             photos.clear()
+            video = null
             state.destination = Destination.Feed
             state.notice = if (en) "It’s live." else "C’est publié."
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

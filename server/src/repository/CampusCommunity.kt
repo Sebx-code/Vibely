@@ -22,9 +22,10 @@ internal fun CampusQueries.feed(
     and (?::uuid is null or p.id=?) order by p.created_at desc,p.id desc limit 20
 """,uid,uid,includeSaved,circle,uid,savedOnly,before,before,single,single) {
     CommunityPost(getString(1),getString(2),getString(3),getTimestamp(4).time,
-        getString(5)?.let { "/api/photos/post/"+getString(1) },getInt(6),getBoolean(7),
+        getString(5)?.takeUnless { it.endsWith(".mp4") }?.let { "/api/photos/post/"+getString(1) },getInt(6),getBoolean(7),
         getString(8),getBoolean(9),getBoolean(10),
-        getString(11)?.let { Json.decodeFromString<List<PostPhoto>>(it) }.orEmpty())
+        getString(11)?.let { Json.decodeFromString<List<PostPhoto>>(it) }.orEmpty(),
+        getString(5)?.takeIf { it.endsWith(".mp4") }?.let { "/api/feed/${getString(1)}/video" })
 }
 internal fun CampusQueries.lockPublicPost(id: UUID) = value("""
     select p.id from public.posts p

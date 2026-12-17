@@ -304,6 +304,33 @@ class TinderApi(
         json.decodeFromString(request(HttpMethod.Get,"/api/feed/${id(postId)}/comments"))
     suspend fun comment(postId: String,text: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewPost(text))) }
     suspend fun reportPost(postId: String,reason: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/report",json.encodeToJsonElement(NewPost(reason))) }
+    suspend fun publishVideo(text: String, bytes: ByteArray, sensitive: Boolean): CommunityPost {
+        require(isPickedMp4(bytes))
+        val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/video") {
+            bearerAuth(token())
+            header("X-Post-Caption", text.encodeURLParameter())
+            header("X-Post-Sensitive", sensitive.toString())
+            timeout { requestTimeoutMillis = 90_000 }
+            contentType(ContentType.parse("video/mp4"))
+            setBody(bytes)
+        }
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value,copy("Vidéo non publiée. Vérifie le format MP4 et la connexion.", "Couldn’t post. Check the MP4 format and connection."))
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    suspend fun loadVideo(postId: String): ByteArray {
+        val user = session?.uid ?: throw ApiFailure(401,"Session expirée")
+        return http.prepareGet(config.apiUrl.trimEnd('/') + "/api/feed/${id(postId)}/video") {
+            bearerAuth(token())
+            timeout { requestTimeoutMillis = 90_000 }
+        }.execute { response ->
+            if (!response.status.isSuccess()) throw ApiFailure(response.status.value,"Vidéo indisponible")
+            val bytes = response.bodyAsChannel().readBuffer(MAX_PICKED_VIDEO_BYTES.toLong()+1).readByteArray()
+            require(session?.uid == user && isPickedMp4(bytes))
+            bytes
+        }
+    }
+
     suspend fun publishAlbum(text: String, photos: List<Pair<PickedPhoto,String>>, sensitive: Boolean): CommunityPost {
         val body = packAlbum(NewPost(text,sensitive),photos.map { it.first.bytes },photos.map { it.second })
         val response = http.post(config.apiUrl.trimEnd('/') + "/api/feed/album") {

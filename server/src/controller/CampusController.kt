@@ -126,6 +126,18 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             require(bytes.size <= limit)
             call.respond(HttpStatusCode.Created,service.publishAlbum(actor,bytes))
         }
+        get("/feed/{id}/video") {
+            call.response.header("X-Content-Type-Options","nosniff")
+            call.respondBytes(service.video(call.actor(),call.id()), ContentType.parse("video/mp4"))
+        }
+        post("/feed/video") {
+            val actor = call.actor()
+            require(call.request.contentType().withoutParameters() == ContentType.parse("video/mp4"))
+            val caption = call.request.headers["X-Post-Caption"].orEmpty().decodeURLQueryComponent(plusIsSpace = true)
+            val sensitive = call.request.headers["X-Post-Sensitive"]?.toBooleanStrict() ?: false
+            val bytes = call.receiveChannel().readBuffer(org.example.tinder.server.service.MAX_POST_VIDEO.toLong()+1).readByteArray()
+            call.respond(HttpStatusCode.Created,service.publishVideo(actor,NewPost(caption,sensitive),bytes))
+        }
         post("/feed/photo") {
             val actor = call.actor()
             val caption = call.request.headers["X-Post-Caption"].orEmpty().decodeURLQueryComponent()

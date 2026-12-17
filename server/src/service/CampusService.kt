@@ -71,8 +71,11 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
 
     private suspend fun <T> upload(path: String, raw: ByteArray, save: suspend () -> T): T {
         val jpeg = withContext(Dispatchers.Default) { studentProofJpeg(raw) }
+        return storeMedia(path,jpeg,save)
+    }
+    private suspend fun <T> storeMedia(path: String, data: ByteArray, save: suspend () -> T): T {
         return withContext(NonCancellable) {
-            gateway.upload(path,jpeg)
+            gateway.upload(path,data)
             try { save() } catch (e: Exception) {
                 try { gateway.delete(path) } catch (_: Exception) {
                     db.tx(system) { scheduleRemoval(path) }
@@ -132,7 +135,7 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
     }
     suspend fun photo(actor: UUID, id: UUID, avatar: Boolean): ByteArray {
         val path = if (avatar) db.tx(actor) { avatarPath(id) } else reader(actor) { readablePost(id, it).second }
-        return gateway.download(path ?: absent())
+        return gateway.download(path?.takeUnless { it.endsWith(".mp4") } ?: absent())
     }
     suspend fun primary(actor: UUID,id: UUID) = reader(actor) { profileLock() ?: absent(); if(makePrimary(id)!=1) absent() }
     suspend fun deletePhoto(actor: UUID,id: UUID) = db.tx(actor) { scheduleRemoval(removePhoto(id) ?: absent()) }
@@ -174,6 +177,26 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         val path = "post-media/$actor/$id.jpg"
         return upload(path,photo) { save(path) }
     }
+    suspend fun publishVideo(actor: UUID, body: NewPost, bytes: ByteArray): CommunityPost {
+        participant(actor) { }
+        val text = body.text.trim()
+        require(text.length <= 500 && '\u0000' !in text)
+        checkPostVideo(bytes)
+        val id = UUID.randomUUID()
+        val path = "post-media/$actor/$id.mp4"
+        return storeMedia(path,bytes) {
+            participant(actor) {
+                publish(id,null,text,path,null,body.sensitive)
+                feed(null,null,id).single()
+            }
+        }
+    }
+
+    suspend fun video(actor: UUID, id: UUID): ByteArray {
+        val path = reader(actor) { verified -> readablePost(id,verified).second }
+        return gateway.download(path?.takeIf { it.endsWith(".mp4") } ?: absent())
+    }
+
     suspend fun albumPhoto(actor: UUID, id: UUID, position: Int): ByteArray {
         require(position in 2..4)
         val path = reader(actor) { verified ->

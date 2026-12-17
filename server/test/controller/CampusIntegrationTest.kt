@@ -344,7 +344,7 @@ class CampusIntegrationTest {
                     if (actor != null) header(HttpHeaders.Authorization, "Bearer $actor")
                     for ((name, value) in extraHeaders) header(name, value)
                     if (body != null) {
-                        contentType(if (body is ByteArray) ContentType.Image.JPEG else ContentType.Application.Json)
+                        contentType(if (path == "/api/feed/video") ContentType.parse("video/mp4") else if (body is ByteArray) ContentType.Image.JPEG else ContentType.Application.Json)
                         setBody(body)
                     }
                 }
@@ -405,6 +405,23 @@ class CampusIntegrationTest {
                 )) {
                     assertEquals(HttpStatusCode.BadRequest, request(HttpMethod.Post, "/api/feed/photo", author, jpeg, headers).status)
                 }
+                fun box(name: String, data: ByteArray) = java.nio.ByteBuffer.allocate(data.size+8)
+                    .putInt(data.size+8).put(name.toByteArray()).put(data).array()
+                val movie = box("ftyp","isom0000".toByteArray()) +
+                    box("moov",box("trak",box("mdia",box("hdlr",ByteArray(8)+"vide".toByteArray())))) +
+                    box("mdat",byteArrayOf(1))
+                val videoRoute = "/api/feed/video"
+                assertEquals(HttpStatusCode.BadRequest,request(HttpMethod.Post,videoRoute,author,jpeg).status)
+                assertEquals(HttpStatusCode.BadRequest,request(HttpMethod.Post,videoRoute,author,movie.copyOf(movie.size-1)).status)
+                assertEquals(HttpStatusCode.Forbidden,request(HttpMethod.Post,videoRoute,reader,movie).status)
+                val videoResponse = request(HttpMethod.Post,videoRoute,author,movie,photoHeaders)
+                assertEquals(HttpStatusCode.Created,videoResponse.status)
+                val video = Json.decodeFromString<CommunityPost>(videoResponse.bodyAsText())
+                assertNull(video.imagePath)
+                assertTrue(video.sensitive)
+                val stream = requireNotNull(video.videoPath)
+                assertEquals(HttpStatusCode.OK,request(HttpMethod.Get,stream,reader).status)
+                assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,"/api/photos/post/${video.id}").status)
                 val albumBytes = org.example.tinder.api.packAlbum(org.example.tinder.api.NewPost("", true),
                     listOf(jpeg,jpeg),listOf("Couverture","Détail"))
                 val albumRoute = "/api/feed/album"
@@ -471,6 +488,7 @@ class CampusIntegrationTest {
                 assertTrue(saved().isEmpty())
                 assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/${photoPost.id}").status)
                 assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,secondPhoto).status)
+                assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,stream).status)
                 bookmark(photoPost.id, HttpStatusCode.NotFound)
                 bookmark(photoPost.id, HttpStatusCode.NotFound, method = HttpMethod.Delete)
             }
