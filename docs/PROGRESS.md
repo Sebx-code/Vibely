@@ -88,10 +88,13 @@ Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md
 1. **Notifications à distance.** Tester la livraison Android avec un accès direct à FCM et la simulation iOS sur une cible compatible. L’envoi réel APNs reste en attente d’une équipe Apple Developer éligible. Vérifier le consentement, le changement de compte, la déconnexion et les blocages avec deux comptes de test.
 2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
 
+### Évolutions planifiées
+
+La [feuille de route](VIBELY_REDESIGN_PLAN.md#évolutions-planifiées) inclut les événements et rencontres, les confessions anonymes, les souvenirs, les badges et récompenses ainsi que la connexion avec Apple. Leur calendrier reste à définir.
+
 ### Évolutions à arbitrer
 
-- Automatiser une partie du contrôle d’âge avec possibilité de revue humaine. Google et Apple restent à configurer si ces modes de connexion sont retenus.
+- Automatiser une partie du contrôle d’âge avec possibilité de revue humaine. Évaluer la connexion avec Google.
 - Enrichir les publications avec carrousels, vidéos, réponses, mentions, hashtags et sondages. Étudier les messages vocaux, pièces jointes, discussions de groupe et albums de cercle.
-- Évaluer ensuite les événements, confessions, souvenirs et badges selon les retours des premiers utilisateurs.
 
 Supabase reste local. Un éventuel transfert des données Firebase, médias, relations et restrictions historiques nécessitera un export autorisé et une validation séparée. Les commandes et prérequis sont dans le [guide de lancement](../README.md). Le commit `486d08c` conserve l’ancienne version.
