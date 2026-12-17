@@ -1,6 +1,6 @@
-# Vibely • suivi du 15 décembre 2026
+# Vibely • suivi du 17 décembre 2026
 
-Développement local. Aucun projet distant modifié, aucun compte Firebase exporté, aucune mise en production ni activation payante.
+Le développement reste local, avec un projet Firebase de test distinct pour FCM depuis le 17 décembre. Aucun compte utilisateur exporté, aucune mise en production ni activation payante.
 
 ## Public et accès actuels
 
@@ -23,6 +23,12 @@ Le 15 décembre, la suite JVM du module partagé a réussi 37 tests. Deux scéna
 ## Notifications push du 15 décembre 2026
 
 Les clients Android et iOS proposent un consentement distinct pour les notifications à distance. Le serveur ne contacte aucun fournisseur sans configuration. La suite partagée a réussi 40 tests, avec deux scénarios interrompus faute de services externes. Les 33 tests serveur ont réussi avec PostgreSQL éphémère, dont la vérification des inscriptions et de la livraison simulée. L’APK Android de débogage et l’application iOS pour simulateur ARM64 ont été compilés. Xcode signale encore des références au précédent chemin du projet et l’écart de version ICU entre 18.5 et 18.0. Aucun envoi réel ni test sur appareil physique.
+
+## Configuration push du 17 décembre 2026
+
+Le projet Firebase dédié à Vibely a été créé sans facturation. L’APK configuré initialise Firebase sur le Pixel 6 virtuel API 35. Un test instrumenté temporaire a obtenu un jeton FCM avec le proxy du poste. FCM a accepté la validation et deux envois directs vers cet émulateur. Aucune notification reçue n’a été observée. La résolution directe de `mtalk.google.com` a échoué. Le trajet complet depuis Ktor reste à tester sur un réseau avec [accès direct à FCM](https://firebase.google.com/docs/cloud-messaging/network-configuration).
+
+L’équipe Apple disponible est une équipe personnelle gratuite. Aucun identifiant APNs n’a été créé. La [simulation gratuite](PUSH_MOBILE.md#simulation-ios-gratuite) dispose d’une charge utile vérifiée contre le code serveur. L’application compilée pour simulateur ARM64 ne peut pas s’exécuter sur ce Mac Intel.
 
 ## Repères Git
 
@@ -79,7 +85,7 @@ Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md
 
 ### Priorités proposées pour la bêta
 
-1. **Notifications à distance.** Renseigner les identifiants [APNs et FCM du serveur](PUSH_SERVER.md), configurer les [applications mobiles](PUSH_MOBILE.md) et tester la livraison sur appareils physiques. Vérifier le consentement, le changement de compte, la déconnexion et les blocages avec deux comptes de test.
+1. **Notifications à distance.** Tester la livraison Android avec un accès direct à FCM et la simulation iOS sur une cible compatible. L’envoi réel APNs reste en attente d’une équipe Apple Developer éligible. Vérifier le consentement, le changement de compte, la déconnexion et les blocages avec deux comptes de test.
 2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
 
 ### Évolutions à arbitrer

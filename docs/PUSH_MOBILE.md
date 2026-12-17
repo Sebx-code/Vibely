@@ -28,3 +28,13 @@ Dans Xcode, sélectionner l’équipe et l’identifiant d’application associ�
 3. Refaire le test au premier plan et vérifier l’absence de bannière en double. Contrôler aussi les messages lus et les contacts bloqués.
 4. Désactiver les alertes, se déconnecter et changer de compte. Vérifier la révocation en ligne puis la reprise après une coupure. Un compte différent doit donner son propre accord.
 5. Contrôler la rotation du jeton et le comportement après révocation de la permission dans les réglages système.
+
+## Simulation iOS gratuite
+
+Le fichier [activity.apns](../tests/vibely/activity.apns) reproduit l’alerte générique du serveur. Sur un Mac compatible avec la cible `iosSimulatorArm64`, installer Vibely dans le simulateur, ouvrir une session de test vérifiée et autoriser les alertes locales. Placer l’application en arrière-plan, puis exécuter depuis la racine du dépôt, avec un seul simulateur démarré.
+
+```sh
+xcrun simctl push booted org.example.tinder tests/vibely/activity.apns
+```
+
+Vérifier la bannière et l’ouverture du centre au toucher. Cette simulation ne crée aucune activité en base. Elle ne nécessite ni clé Apple ni abonnement et ne valide ni le jeton APNs ni la livraison depuis Ktor. L’activation de l’option distante exige une configuration réelle.

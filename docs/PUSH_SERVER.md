@@ -18,3 +18,14 @@ Le serveur traite jusqu’à 32 appareils par fournisseur par lot, avec un inter
 La livraison est opportuniste. Le curseur avance avant l’envoi et les échecs transitoires ne sont pas rejoués. Les messages expirent immédiatement si l’appareil est injoignable. Le centre reste la source de référence. Les appareils invalidés par FCM (UNREGISTERED) ou APNs (410) sont retirés. Les inscriptions expirent après 30 jours sans renouvellement.
 
 Exécuter `bash tests/vibely/ktor.sh` pour tester les migrations et les routes avec PostgreSQL éphémère et un fournisseur simulé. Voir ensuite la [recette mobile](PUSH_MOBILE.md).
+
+## Lancement local avec Firebase
+
+Sur le poste de test configuré, importer les variables du projet dans le terminal qui démarre Ktor. Le fichier privé `push.env` contient l’identifiant du projet et le chemin du fichier d’identifiants. Garder les deux fichiers hors du dépôt. Démarrer au préalable la pile locale et appliquer les migrations selon le [guide de lancement](../README.md).
+
+```sh
+source "$HOME/.config/vibely/push.env"
+python3 scripts/vibely.py server
+```
+
+Un terminal sans ces variables conserve le comportement local sans envoi externe. Pour vérifier uniquement les autorisations du compte de service, utiliser le mode `validate_only` de FCM HTTP v1. Le compte de test ne possède que la permission `cloudmessaging.messages.create` dans le projet dédié.

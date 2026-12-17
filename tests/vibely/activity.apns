@@ -1,0 +1,9 @@
+{
+  "Simulator Target Bundle": "org.example.tinder",
+  "aps": {
+    "alert": {
+      "title": "Vibely",
+      "body": "Tu as une nouvelle activité."
+    }
+  }
+}
