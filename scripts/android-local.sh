@@ -62,7 +62,7 @@ pixel shell wm dismiss-keyguard
 pixel shell am start -W -n com.sebxcode.vibely/.MainActivity
 for attempt in {1..10}; do
     sleep 2
-    if pixel shell dumpsys window | grep -E 'mCurrentFocus=.*org\.example\.vibely/.*MainActivity' >/dev/null; then
+    if pixel shell dumpsys window | grep -E 'mCurrentFocus=.*com\.sebxcode\.vibely/.*MainActivity' >/dev/null; then
         echo "Vibely est ouverte sur $avd ($serial)."
         exit 0
     fi
