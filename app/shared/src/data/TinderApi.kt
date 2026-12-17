@@ -302,7 +302,9 @@ class TinderApi(
     suspend fun react(postId: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/reaction") }
     suspend fun comments(postId: String): List<CommunityPost> =
         json.decodeFromString(request(HttpMethod.Get,"/api/feed/${id(postId)}/comments"))
-    suspend fun comment(postId: String,text: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewPost(text))) }
+    suspend fun comment(postId: String,text: String,replyTo: String? = null,mentionOf: String? = null) {
+        request(HttpMethod.Post,"/api/feed/${id(postId)}/comments",json.encodeToJsonElement(NewComment(text,replyTo,mentionOf)))
+    }
     suspend fun reportPost(postId: String,reason: String) { request(HttpMethod.Post,"/api/feed/${id(postId)}/report",json.encodeToJsonElement(NewPost(reason))) }
     suspend fun publishVideo(text: String, bytes: ByteArray, sensitive: Boolean): CommunityPost {
         require(isPickedMp4(bytes))

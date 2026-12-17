@@ -50,11 +50,19 @@ internal fun CampusQueries.reaction(id: UUID) {
         write("insert into private.post_reactions(post_id,user_id) values(?,?)",id,uid)
 }
 internal fun CampusQueries.comments(id: UUID) = rows("""
-    select c.id,a.name,c.body,c.created_at from private.comments c join private.profiles a on a.id=c.author_id
-    where post_id=? and private.connected(?,author_id) order by c.created_at desc,c.id desc limit 50
-""",id,uid) { CommunityPost(getString(1),getString(2),getString(3),getTimestamp(4).time) }
-internal fun CampusQueries.comment(id: UUID,text: String) =
-    write("insert into private.comments(post_id,author_id,body) values(?,?,?)",id,uid,text)
+    select c.id,a.name,c.body,c.created_at,parent.id,original.name,
+        case when c.reply_to is not null then left(parent.body,120) end
+    from private.comments c join private.profiles a on a.id=c.author_id
+    left join private.comments parent on parent.id=coalesce(c.reply_to,c.mention_of)
+        and parent.post_id=c.post_id and private.connected(?,parent.author_id)
+    left join private.profiles original on original.id=parent.author_id
+    where c.post_id=? and private.connected(?,c.author_id) order by c.created_at desc,c.id desc limit 50
+""",uid,id,uid) {
+    CommunityPost(getString(1),getString(2),getString(3),getTimestamp(4).time,
+        target=getString(5)?.let { CommentTarget(it,getString(6),getString(7)) })
+}
+internal fun CampusQueries.comment(id: UUID,text: String,reply: UUID?,mention: UUID?) =
+    write("insert into private.comments(post_id,author_id,body,reply_to,mention_of) values(?,?,?,?,?)",id,uid,text,reply,mention)
 internal fun CampusQueries.report(post: UUID?,target: UUID?,reason: String) =
     write("insert into private.reports(reporter,post_id,target,reason) values(?,?,?,?)",uid,post,target,reason)
 

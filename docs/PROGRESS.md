@@ -30,6 +30,10 @@ Le projet Firebase dédié à Vibely a été créé sans facturation. L’APK co
 
 L’équipe Apple disponible est une équipe personnelle gratuite. Aucun identifiant APNs n’a été créé. La [simulation gratuite](PUSH_MOBILE.md#simulation-ios-gratuite) dispose d’une charge utile vérifiée contre le code serveur. L’application compilée pour simulateur ARM64 ne peut pas s’exécuter sur ce Mac Intel.
 
+## Publications et conversations du 17 décembre 2026
+
+Le fil propose des [carrousels, vidéos MP4, réponses et mentions](POST_MEDIA.md). Les conversations peuvent recevoir des photos privées. Les nouvelles migrations sont à appliquer avant de démarrer la nouvelle version du serveur. Vérifier la lecture des médias sur appareils physiques, notamment avec un réseau lent et le mode économie de données.
+
 ## Repères Git
 
 | Commits | Portée |
@@ -95,6 +99,6 @@ La [feuille de route](VIBELY_REDESIGN_PLAN.md#évolutions-planifiées) inclut le
 ### Évolutions à arbitrer
 
 - Automatiser une partie du contrôle d’âge avec possibilité de revue humaine. Évaluer la connexion avec Google.
-- Enrichir les publications avec carrousels, vidéos, réponses, mentions, hashtags et sondages. Étudier les messages vocaux, pièces jointes, discussions de groupe et albums de cercle.
+- Étudier les hashtags, sondages, autres pièces jointes, discussions de groupe et albums de cercle.
 
 Supabase reste local. Un éventuel transfert des données Firebase, médias, relations et restrictions historiques nécessitera un export autorisé et une validation séparée. Les commandes et prérequis sont dans le [guide de lancement](../README.md). Le commit `486d08c` conserve l’ancienne version.

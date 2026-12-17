@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.*
@@ -134,12 +135,23 @@ internal fun PostComments(state: LiveState, postId: String) {
     else if (comments == null) LinearProgressIndicator(Modifier.fillMaxWidth())
     else if (comments.isNullOrEmpty()) Text(t("Pas encore de commentaire.", "No comments yet."))
     var reply by remember(postId) { mutableStateOf("") }
+    var replying by remember(postId) { mutableStateOf<CommunityPost?>(null) }
+    var mentioning by remember(postId) { mutableStateOf<CommunityPost?>(null) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (state.canParticipate) {
-        VField(reply, { if (it.length <= 500) reply = it }, Modifier.fillMaxWidth(),
+        (replying ?: mentioning)?.let { target ->
+            Text(if (replying != null) t("En réponse à ", "Replying to ") + target.author else "@${target.author}",
+                color = MaterialTheme.colorScheme.primary)
+            if (replying != null) Text(target.text, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+            VTextButton({ replying = null; mentioning = null }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
+        }
+        VField(reply, { if (it.length <= 500) reply = it }, Modifier.fillMaxWidth().focusRequester(focus),
             label = { Text(t("Ton commentaire", "Your comment")) }, enabled = !state.busy)
         VTextButton(enabled = reply.isNotBlank() && !state.busy && comments != null, onClick = {
             state.action {
-                state.api.comment(postId, reply.trim())
+                state.api.comment(postId, reply.trim(),replying?.id,mentioning?.id)
+                replying = null
+                mentioning = null
                 reply = ""
                 attempt++
             }
@@ -152,7 +164,20 @@ internal fun PostComments(state: LiveState, postId: String) {
             InitialAvatar(comment.author, 32.dp)
             Column(Modifier.weight(1f)) {
                 Text(comment.author, style = MaterialTheme.typography.titleMedium)
+                comment.target?.let { target ->
+                    val quote = target.quote
+                    Text(if (quote == null) "@${target.author}" else "↳ ${target.author} · $quote",
+                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+                }
                 Text(comment.text)
+                if (state.canParticipate) Row {
+                    VTextButton({
+                        replying = comment; mentioning = null; focus.requestFocus()
+                    }, enabled = !state.busy) { Text(t("Répondre", "Reply")) }
+                    VTextButton({
+                        mentioning = comment; replying = null; focus.requestFocus()
+                    }, enabled = !state.busy) { Text(t("@ Mentionner", "@ Mention")) }
+                }
             }
         }
     }

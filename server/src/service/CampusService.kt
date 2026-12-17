@@ -229,8 +229,17 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
     }
 
     suspend fun comments(actor: UUID,id: UUID) = reader(actor) { readablePost(id, it); comments(id) }
-    suspend fun comment(actor: UUID,id: UUID,text: String) = participant(actor) {
-        post(id) ?: absent(); require(text.trim().length in 1..500); comment(id,text.trim())
+    suspend fun comment(actor: UUID,id: UUID,body: NewComment) = participant(actor) {
+        post(id) ?: absent()
+        val text = body.text.trim()
+        require(text.length in 1..500 && (body.replyTo == null || body.mentionOf == null))
+        val reply = body.replyTo?.let(UUID::fromString)
+        val mention = body.mentionOf?.let(UUID::fromString)
+        (reply ?: mention)?.let { target ->
+            value("""select id from private.comments where id=? and post_id=?
+                and private.connected(?,author_id)""",target,id,actor) ?: absent()
+        }
+        comment(id,text,reply,mention)
     }
     suspend fun react(actor: UUID,id: UUID) = participant(actor) { post(id) ?: absent(); reaction(id) }
     suspend fun report(actor: UUID,id: UUID,reason: String,isPost: Boolean) = reader(actor) { verified ->

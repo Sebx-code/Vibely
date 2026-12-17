@@ -150,7 +150,7 @@ private fun NotificationCenter(state: LiveState) {
                                 state.navigateTo(if (item.kind == "CIRCLE") Destination.Circles else Destination.Explore)
                                 close()
                             }
-                            "COMMENT", "REACTION" -> {
+                            "COMMENT", "REACTION", "REPLY", "MENTION" -> {
                                 val opened = state.api.getPost(item.targetId)
                                 inbox.markRead(listOf(item))
                                 detail = opened
@@ -172,6 +172,8 @@ private fun NoticeRow(item: ActivityNotice, enabled: Boolean, click: () -> Unit)
         "MESSAGE" -> t("$name t’a envoyé un message.", "$name sent you a message.")
         "FRIEND" -> t("$name veut t’ajouter en ami.", "$name sent you a friend request.")
         "CIRCLE" -> t("Tu es invité dans le cercle « $name ».", "You’re invited to join “$name”.")
+        "REPLY" -> t("$name a répondu à ton commentaire.", "$name replied to your comment.")
+        "MENTION" -> t("$name t’a mentionné dans un commentaire.", "$name mentioned you in a comment.")
         "COMMENT" -> t("$name a commenté ton post.", "$name commented on your post.")
         "REACTION" -> t("$name a aimé ton post.", "$name liked your post.")
         else -> t("Nouvelle activité", "New activity")

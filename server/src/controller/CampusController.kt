@@ -152,7 +152,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         }
         post("/feed/{id}/reaction") { service.react(call.actor(),call.id()); call.done() }
         get("/feed/{id}/comments") { call.respond(service.comments(call.actor(),call.id())) }
-        post("/feed/{id}/comments") { service.comment(call.actor(),call.id(),call.receive<NewPost>().text); call.done() }
+        post("/feed/{id}/comments") { service.comment(call.actor(),call.id(),call.receive<NewComment>()); call.done() }
         post("/feed/{id}/report") { service.report(call.actor(),call.id(),call.receive<NewPost>().text,true); call.done() }
         get("/circles") { call.respond(service.circles(call.actor())) }
         post("/circles") { call.respond(HttpStatusCode.Created,service.createCircle(call.actor(),call.receive())) }

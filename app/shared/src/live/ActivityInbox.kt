@@ -112,6 +112,8 @@ internal fun alertTitle(kind: String, english: Boolean): String = when (kind) {
     "MESSAGE" -> if (english) "New message" else "Nouveau message"
     "CIRCLE" -> if (english) "Circle invitation" else "Invitation à un cercle"
     "FRIEND" -> if (english) "Friend request" else "Demande d’amitié"
+    "REPLY" -> if (english) "New reply" else "Nouvelle réponse"
+    "MENTION" -> if (english) "New mention" else "Nouvelle mention"
     "COMMENT" -> if (english) "New comment" else "Nouveau commentaire"
     "REACTION" -> if (english) "New reaction" else "Nouvelle réaction"
     else -> if (english) "New activity" else "Du nouveau sur Vibely"

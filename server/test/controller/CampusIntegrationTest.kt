@@ -422,6 +422,23 @@ class CampusIntegrationTest {
                 val stream = requireNotNull(video.videoPath)
                 assertEquals(HttpStatusCode.OK,request(HttpMethod.Get,stream,reader).status)
                 assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,"/api/photos/post/${video.id}").status)
+                val thread = "/api/feed/${textPost.id}/comments"
+                suspend fun discussion() = Json.decodeFromString<List<CommunityPost>>(
+                    request(HttpMethod.Get,thread).bodyAsText())
+                assertEquals(HttpStatusCode.NoContent,request(HttpMethod.Post,thread,viewer,"""{"text":"Original"}""").status)
+                val target = discussion().single()
+                val reply = """{"text":"Réponse","replyTo":"${target.id}"}"""
+                val mention = """{"text":"Coucou","mentionOf":"${target.id}"}"""
+                assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Post,"/api/feed/${video.id}/comments",author,reply).status)
+                assertEquals(HttpStatusCode.NoContent,request(HttpMethod.Post,thread,author,reply).status)
+                assertEquals(HttpStatusCode.NoContent,request(HttpMethod.Post,thread,author,mention).status)
+                val replies = discussion()
+                assertEquals(target.text,replies.single { it.text=="Réponse" }.target?.quote)
+                val tagged = requireNotNull(replies.single { it.text=="Coucou" }.target)
+                assertEquals(target.author,tagged.author)
+                assertNull(tagged.quote)
+                val alerts = Json.decodeFromString<List<ActivityNotice>>(request(HttpMethod.Get,"/api/notifications").bodyAsText())
+                assertEquals(setOf("REPLY","MENTION"),alerts.filter { it.targetId==textPost.id }.map { it.kind }.toSet())
                 val albumBytes = org.example.tinder.api.packAlbum(org.example.tinder.api.NewPost("", true),
                     listOf(jpeg,jpeg),listOf("Couverture","Détail"))
                 val albumRoute = "/api/feed/album"
@@ -489,6 +506,7 @@ class CampusIntegrationTest {
                 assertEquals(HttpStatusCode.NotFound, request(HttpMethod.Get, "/api/feed/${photoPost.id}").status)
                 assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,secondPhoto).status)
                 assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,stream).status)
+                assertFalse(request(HttpMethod.Get,"/api/notifications").bodyAsText().contains(textPost.id))
                 bookmark(photoPost.id, HttpStatusCode.NotFound)
                 bookmark(photoPost.id, HttpStatusCode.NotFound, method = HttpMethod.Delete)
             }
