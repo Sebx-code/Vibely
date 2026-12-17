@@ -1,6 +1,7 @@
 package org.example.tinder.data
 
 import androidx.compose.runtime.*
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -168,7 +169,7 @@ internal actual fun rememberChatVoicePlayer(onEnd: () -> Unit, onFailure: () -> 
     return player
 }
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class IosVoicePlayer(private val onEnd: () -> Unit, private val onFailure: () -> Unit) : ChatVoicePlayer {
     private val session = AVAudioSession.sharedInstance()
     private var player: AVAudioPlayer? = null

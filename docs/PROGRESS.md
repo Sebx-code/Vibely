@@ -32,7 +32,11 @@ L’équipe Apple disponible est une équipe personnelle gratuite. Aucun identif
 
 ## Publications et conversations du 17 décembre 2026
 
-Le fil propose des [carrousels, vidéos MP4, réponses et mentions](POST_MEDIA.md). Les conversations acceptent les photos privées et, sur Android et iOS, les messages vocaux privés de 60 secondes maximum avec écoute du brouillon avant l’envoi. Les nouvelles migrations sont à appliquer avant de démarrer la nouvelle version du serveur. Vérifier la lecture des médias sur appareils physiques, notamment avec un réseau lent et le mode économie de données.
+Le fil propose des [carrousels, vidéos MP4, réponses et mentions](POST_MEDIA.md). Les conversations acceptent les photos privées et, sur Android et iOS, les messages vocaux privés de 60 secondes maximum avec écoute du brouillon avant l’envoi. Les pièces jointes de conversation sont stockées dans une table privée et vérifiées à chaque téléchargement. Elles ne bénéficient pas d’un chiffrement de bout en bout.
+
+La pile Supabase locale contient les douze migrations, jusqu’à `20261217150000`. Les sept migrations en attente ont été appliquées le 17 décembre, dont celles de modération et de notifications. Le test de stockage a écrit, relu et supprimé un objet de test de plus de 1 Mio dans le bucket privé post-media. La suite serveur a réussi 36 tests et les vérifications PostgreSQL des droits sont passées. La suite JVM partagée a réussi 43 tests. Deux scénarios nécessitant les anciens émulateurs et leurs données de test ont été interrompus.
+
+Il reste à vérifier les gestes du carrousel, les permissions et interruptions du microphone, la lecture audio et vidéo et les transferts sur réseau lent sur appareils physiques.
 
 ## Repères Git
 
