@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
@@ -27,9 +27,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.example.tinder.api.DiscoveryProfile
-import org.example.tinder.data.*
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.DiscoveryProfile
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.ui.*
 
 @Composable
 fun BackendApp(
@@ -41,7 +41,7 @@ fun BackendApp(
 ) {
     val scope = rememberCoroutineScope()
     val vault = rememberDeviceVault()
-    val api = remember { TinderApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey,
+    val api = remember { VibelyApi(ConnectionConfig(platformApiUrl(), ClientDefaults.firebaseWebApiKey,
         useVibely = platformAuthEmulatorUrl() == null), vault = vault) }
     val state = remember { LiveState(api, scope, preferences) }
     ErrorFeedback(state.actionFailures)
@@ -63,7 +63,7 @@ fun BackendApp(
         }
     }
     DisposableEffect(api) { onDispose { api.close() } }
-    CompositionLocalProvider(LocalTinderApi provides api) {
+    CompositionLocalProvider(LocalVibelyApi provides api) {
         val stage = when {
             state.restoring -> "restoring"
             state.restorePending -> "reconnect"
@@ -161,7 +161,7 @@ private fun LiveShell(
         }
     }
     LaunchedEffect(state.verification?.status) {
-        while (state.verification?.status == org.example.tinder.api.VerificationStatus.PENDING) {
+        while (state.verification?.status == com.sebxcode.vibely.api.VerificationStatus.PENDING) {
             delay(15000)
             state.checkPendingReview()
         }

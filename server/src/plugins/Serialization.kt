@@ -1,4 +1,4 @@
-package org.example.tinder.server.plugins
+package com.sebxcode.vibely.server.plugins
 
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*

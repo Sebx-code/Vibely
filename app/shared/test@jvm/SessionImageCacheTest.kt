@@ -1,9 +1,9 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import kotlin.test.*
 import kotlin.time.TestTimeSource
 import kotlin.time.Duration.Companion.seconds
-import org.example.tinder.data.SessionImageCache
+import com.sebxcode.vibely.data.SessionImageCache
 
 class SessionImageCacheTest {
     @Test fun isolationExpiryAndEviction() {

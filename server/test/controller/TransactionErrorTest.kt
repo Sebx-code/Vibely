@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.client.request.*
 import io.ktor.http.*
@@ -7,8 +7,8 @@ import io.ktor.server.testing.*
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
 import kotlin.test.*
-import org.example.tinder.server.config.configureSerialization
-import org.example.tinder.server.config.configureStatusPages
+import com.sebxcode.vibely.server.config.configureSerialization
+import com.sebxcode.vibely.server.config.configureStatusPages
 
 class TransactionErrorTest {
     @Test fun wrappedValidationErrorsKeepClientStatus()=testApplication {

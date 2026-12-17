@@ -1,7 +1,7 @@
-package org.example.tinder.server
+package com.sebxcode.vibely.server
 import kotlin.test.*
 import kotlinx.coroutines.runBlocking
-import org.example.tinder.server.help.HelpService
+import com.sebxcode.vibely.server.help.HelpService
 class HelpServiceTest {
     private val corpus="# Ville\nChoisissez une ville puis Enregistrer.\n# Photos\nAjoutez vos photos par un lien HTTPS."
     @Test fun retrievalNormalizesAccentsAndAbstains()=runBlocking {
@@ -22,12 +22,12 @@ class HelpServiceTest {
         assertEquals(1,calls)
     }
     @Test fun recommendationsRankOnlySuppliedCandidates() {
-        fun profile(id: String,bio: String)=org.example.tinder.api.DiscoveryProfile(
-            org.example.tinder.api.UserResponse(id,id,25,null,bio),3)
+        fun profile(id: String,bio: String)=com.sebxcode.vibely.api.DiscoveryProfile(
+            com.sebxcode.vibely.api.UserResponse(id,id,25,null,bio),3)
         val candidates=listOf(profile("a","musique"),profile("b","musique voyages"),profile("c","sport"))
-        val result=org.example.tinder.server.routes.rankProfiles("musique voyages",candidates)
+        val result=com.sebxcode.vibely.server.routes.rankProfiles("musique voyages",candidates)
         assertEquals(listOf("b","a"),result.map {it.user.uid})
-        assertTrue(org.example.tinder.server.routes.rankProfiles("astronomie",candidates).isEmpty())
+        assertTrue(com.sebxcode.vibely.server.routes.rankProfiles("astronomie",candidates).isEmpty())
     }
 
 }

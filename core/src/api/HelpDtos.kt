@@ -1,4 +1,4 @@
-package org.example.tinder.api
+package com.sebxcode.vibely.api
 import kotlinx.serialization.Serializable
 @Serializable data class HelpRequest(val question: String)
 @Serializable data class HelpSource(val id: String, val title: String, val excerpt: String)

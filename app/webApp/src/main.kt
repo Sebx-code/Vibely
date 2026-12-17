@@ -1,4 +1,4 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport

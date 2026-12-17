@@ -1,13 +1,13 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.api.*
-import org.example.tinder.server.models.Report
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.repositories.ReportRepository
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.models.Report
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.repositories.ReportRepository
 
 fun Route.reportRoutes() {
     val reportRepo = ReportRepository()

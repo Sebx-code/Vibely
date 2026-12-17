@@ -1,9 +1,9 @@
-"""Real HTTP lifecycle tests. Only runs against loopback and demo-tinder-e2e emulators."""
+"""Real HTTP lifecycle tests. Only runs against loopback and demo-vibely-e2e emulators."""
 import base64, concurrent.futures, json, os, secrets, time, urllib.request, urllib.error
 from pathlib import Path
-API="http://127.0.0.1:%d" % int(os.environ.get("TINDER_PORT","8082"))
+API="http://127.0.0.1:%d" % int(os.environ.get("VIBELY_PORT","8082"))
 AUTH='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1'
-PROJECT='demo-tinder-e2e'
+PROJECT='demo-vibely-e2e'
 checks=[]
 accounts=[]
 def request(url,method='GET',body=None,token=None,raw=False):
@@ -49,7 +49,7 @@ def main():
             check('First account sees no sample conversations',ok(account,'/api/conversations')==[])
     a,b=accounts
     # Credentials stay in an ignored temporary file for the UI/client smoke run only.
-    fixture=Path('/tmp/tinder-e2e-accounts.json')
+    fixture=Path('/tmp/vibely-e2e-accounts.json')
     with os.fdopen(os.open(fixture, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600),'w') as output:
         json.dump([{'email':u['email'],'password':u['password'],'uid':u['localId']} for u in accounts],output)
     for who,other in [(a,b),(b,a)]:
@@ -105,8 +105,8 @@ def main():
     ok(a,'/api/reports','POST',{'reportedId':b['localId'],'reason':'Test E2E uniquement'},201)
     # Pause before destructive cleanup when requested, to allow a separate UI exercise.
     if os.getenv('E2E_PAUSE')=='1':
-        print('FIXTURES_READY /tmp/tinder-e2e-accounts.json',flush=True)
-        while not Path('/tmp/tinder-e2e-continue').exists(): time.sleep(1)
+        print('FIXTURES_READY /tmp/vibely-e2e-accounts.json',flush=True)
+        while not Path('/tmp/vibely-e2e-continue').exists(): time.sleep(1)
     ok(a,'/api/matches/'+ca[0]['matchId']+'/unmatch','PUT')
     check('Unmatch prevents messages',api(b,path)[0] in (403,409))
     ok(a,'/api/blocks','POST',{'blockedId':b['localId']},201)
@@ -123,17 +123,17 @@ def main():
         check('Old token rejected',api(who,'/api/users/me')[0] in (401,409))
         status,_=request(AUTH+'/accounts:signInWithPassword?key=demo-key','POST',{'email':who['email'],'password':who['password'],'returnSecureToken':True})
         check('Deleted auth account cannot sign in',status==400)
-    check('Uploaded files removed',not any(Path('/tmp/tinder-e2e-photos').glob('*')))
+    check('Uploaded files removed',not any(Path('/tmp/vibely-e2e-photos').glob('*')))
     for collection in ['users','user_photos','user_interests','swipes','matches','conversations','messages','blocks','reports','subscriptions','interaction_pairs']:
         status,data=request('http://127.0.0.1:8085/v1/projects/'+PROJECT+'/databases/(default)/documents/'+collection)
         check('No orphan documents: '+collection,status==200 and not data.get('documents'),status)
 
     fixture.unlink(missing_ok=True)
-    Path('/tmp/tinder-e2e-continue').unlink(missing_ok=True)
+    Path('/tmp/vibely-e2e-continue').unlink(missing_ok=True)
 
 completed=False
 try:
     main()
     completed=True
 finally:
-    Path('tests/e2e/latest-results.json').write_text(json.dumps({'environment':'local Firebase emulators, demo-tinder-e2e','checks':checks,'passed':completed and all(c['passed'] for c in checks)},indent=2))
+    Path('tests/e2e/latest-results.json').write_text(json.dumps({'environment':'local Firebase emulators, demo-vibely-e2e','checks':checks,'passed':completed and all(c['passed'] for c in checks)},indent=2))

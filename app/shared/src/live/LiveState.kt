@@ -1,12 +1,12 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.example.tinder.api.*
-import org.example.tinder.data.*
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.ui.*
 import kotlin.random.Random
 
 private fun Exception.retryable() = this is kotlinx.io.IOException ||
@@ -14,7 +14,7 @@ private fun Exception.retryable() = this is kotlinx.io.IOException ||
     (this is ApiFailure && (status == 408 || status == 429 || status in 500..599))
 
 class LiveState(
-    val api: TinderApi,
+    val api: VibelyApi,
     private val scope: CoroutineScope,
     private val preferences: DevicePreferences = MemoryPreferences
 ) {

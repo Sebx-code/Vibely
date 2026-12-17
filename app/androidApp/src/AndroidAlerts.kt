@@ -1,4 +1,4 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -15,7 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.example.tinder.live.DeviceAlerts
+import com.sebxcode.vibely.live.DeviceAlerts
 import kotlin.coroutines.resume
 
 internal class AndroidAlerts(private val activity: ComponentActivity) : DeviceAlerts() {
@@ -98,7 +98,7 @@ internal class AndroidAlerts(private val activity: ComponentActivity) : DeviceAl
     override fun clear() = manager.cancelAll()
 
     companion object {
-        const val OPEN_INBOX = "org.example.tinder.OPEN_INBOX"
+        const val OPEN_INBOX = "com.sebxcode.vibely.OPEN_INBOX"
         const val CHANNEL = "vibely_activity"
         const val ID = 3201
     }

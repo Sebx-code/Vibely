@@ -1,11 +1,11 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import com.google.cloud.firestore.Query
 import com.google.cloud.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.config.FirebaseService
-import org.example.tinder.server.utils.PhotoStorage
+import com.sebxcode.vibely.server.config.FirebaseService
+import com.sebxcode.vibely.server.utils.PhotoStorage
 
 class AccountDeletionRepository {
     private val db get() = FirebaseService.firestore

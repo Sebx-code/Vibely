@@ -5,7 +5,7 @@ and refreshes tokens directly with Firebase REST; the backend verifies them with
 Admin. The public Web API key and Admin credentials must refer to the same project.
 No client ever loads the Admin service-account JSON.
 
-Shared serializable DTOs live in `core/src/api` under `org.example.tinder.api`.
+Shared serializable DTOs live in `core/src/api` under `com.sebxcode.vibely.api`.
 
 | Method | Path | Connected use |
 |---|---|---|

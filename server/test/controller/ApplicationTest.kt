@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
@@ -6,15 +6,15 @@ import io.ktor.http.*
 import io.ktor.server.testing.testApplication
 import java.nio.file.Files
 import kotlin.test.*
-import org.example.tinder.server.models.User
-import org.example.tinder.server.module
-import org.example.tinder.server.service.eligibleForDiscovery
-import org.example.tinder.server.utils.PhotoStorage
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.module
+import com.sebxcode.vibely.server.service.eligibleForDiscovery
+import com.sebxcode.vibely.server.utils.PhotoStorage
 
 class ApplicationTest {
     @Test fun rootAndHealthDoNotNeedFirebaseCredentials() = testApplication {
         application { module() }
-        assertEquals("Tinder API is running",client.get("/").bodyAsText())
+        assertEquals("Vibely API is running",client.get("/").bodyAsText())
         assertEquals(HttpStatusCode.OK,client.get("/health").status)
     }
     @Test fun protectedRoutesRejectMissingTokensBeforeDatabaseAccess() = testApplication {
@@ -54,8 +54,8 @@ class ApplicationTest {
         assertTrue(eligibleForDiscovery(me,other.copy(interestedIn=listOf("Femme"))))
         val different = other.copy(minAge=60, gender="Autre", interestedIn=listOf("Autre"), latitude=null)
         assertTrue(eligibleForDiscovery(me, different))
-        assertTrue(org.example.tinder.server.service.preferenceScore(me,other,2.0) >
-            org.example.tinder.server.service.preferenceScore(me,different,null))
+        assertTrue(com.sebxcode.vibely.server.service.preferenceScore(me,other,2.0) >
+            com.sebxcode.vibely.server.service.preferenceScore(me,different,null))
         assertFalse(eligibleForDiscovery(me,me))
 
     }
@@ -65,7 +65,7 @@ class ApplicationTest {
         val me = User.fromMap(fields, "a")
         val other = User.fromMap(fields + ("longitude" to 9.01), "b")
         assertTrue(eligibleForDiscovery(me, other))
-        assertNull(org.example.tinder.server.service.discoveryDistance(me, User.fromMap(fields - "latitude", "b")))
+        assertNull(com.sebxcode.vibely.server.service.discoveryDistance(me, User.fromMap(fields - "latitude", "b")))
     }
 
     @Test fun photoStorageValidatesMagicBytesSafeIdsAndRoundtrip() {
@@ -82,7 +82,7 @@ class ApplicationTest {
         assertFalse(PhotoStorage.isSafeId("a/b"))
         assertFalse(PhotoStorage.isSafeId(""))
 
-        val tempDir = Files.createTempDirectory("tinder-photo-test")
+        val tempDir = Files.createTempDirectory("vibely-photo-test")
         try {
             val format = PhotoStorage.detectImageFormat(pngBytes)!!
             PhotoStorage.save("test-photo-1", pngBytes, format, tempDir)

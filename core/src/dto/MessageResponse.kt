@@ -1,4 +1,4 @@
-package org.example.tinder.server.dto
+package com.sebxcode.vibely.server.dto
 
 import kotlinx.serialization.Serializable
 

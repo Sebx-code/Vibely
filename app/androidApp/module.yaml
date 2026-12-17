@@ -10,5 +10,5 @@ dependencies:
 settings:
   compose: enabled
   android:
-    applicationId: org.example.tinder
-    namespace: org.example.tinder
+    applicationId: com.sebxcode.vibely
+    namespace: com.sebxcode.vibely

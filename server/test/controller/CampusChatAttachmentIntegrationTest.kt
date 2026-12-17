@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.client.call.body
 import io.ktor.client.request.*
@@ -13,12 +13,12 @@ import java.util.UUID
 import javax.imageio.ImageIO
 import kotlin.test.*
 import kotlinx.serialization.json.Json
-import org.example.tinder.api.MessageResponse
-import org.example.tinder.api.VOICE_SAMPLE_RATE
-import org.example.tinder.api.VoiceWav
-import org.example.tinder.server.campusModule
-import org.example.tinder.server.integration.supabase.CampusGateway
-import org.example.tinder.server.repository.CampusDatabase
+import com.sebxcode.vibely.api.MessageResponse
+import com.sebxcode.vibely.api.VOICE_SAMPLE_RATE
+import com.sebxcode.vibely.api.VoiceWav
+import com.sebxcode.vibely.server.campusModule
+import com.sebxcode.vibely.server.integration.supabase.CampusGateway
+import com.sebxcode.vibely.server.repository.CampusDatabase
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class CampusChatAttachmentIntegrationTest {

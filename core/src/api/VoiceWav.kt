@@ -1,4 +1,4 @@
-package org.example.tinder.api
+package com.sebxcode.vibely.api
 
 const val VOICE_SAMPLE_RATE = 16_000
 const val VOICE_MAX_SECONDS = 60

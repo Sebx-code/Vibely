@@ -1,4 +1,4 @@
-package org.example.tinder.ui
+package com.sebxcode.vibely.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,9 +16,9 @@ fun SplashScreen(reducedMotion: Boolean = false, onFinished: () -> Unit) {
         onFinished()
     }
     Box(
-        Modifier.fillMaxSize().background(TinderColors.Primary).safeDrawingPadding(),
+        Modifier.fillMaxSize().background(VibelyColors.Primary).safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
-        Glyph("brand", TinderColors.Primary, Modifier.size(96.dp))
+        Glyph("brand", VibelyColors.Primary, Modifier.size(96.dp))
     }
 }

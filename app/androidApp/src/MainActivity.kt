@@ -1,9 +1,9 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import android.os.Bundle
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
-import org.example.tinder.live.LocalDeviceAlerts
+import com.sebxcode.vibely.live.LocalDeviceAlerts
 import android.app.UiModeManager
 import android.os.Build
 import androidx.compose.runtime.getValue

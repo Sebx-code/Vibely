@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -8,13 +8,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.example.tinder.api.MessageResponse
-import org.example.tinder.data.ChatMedia
-import org.example.tinder.data.ChatVoicePlayer
-import org.example.tinder.data.TinderApi
-import org.example.tinder.data.rememberChatVoicePlayer
-import org.example.tinder.ui.VTextButton
-import org.example.tinder.ui.t
+import com.sebxcode.vibely.api.MessageResponse
+import com.sebxcode.vibely.data.ChatMedia
+import com.sebxcode.vibely.data.ChatVoicePlayer
+import com.sebxcode.vibely.data.VibelyApi
+import com.sebxcode.vibely.data.rememberChatVoicePlayer
+import com.sebxcode.vibely.ui.VTextButton
+import com.sebxcode.vibely.ui.t
 
 @Composable
 internal fun rememberChatVoicePlayback(state: LiveState): ChatVoicePlayback {
@@ -76,7 +76,7 @@ internal class ChatVoicePlayback(private val scope: CoroutineScope, private val 
 }
 
 @Composable
-internal fun ChatVoiceMessage(api: TinderApi, message: MessageResponse, playback: ChatVoicePlayback) {
+internal fun ChatVoiceMessage(api: VibelyApi, message: MessageResponse, playback: ChatVoicePlayback) {
     ChatVoiceButton(message.id, message.audioDurationMillis, playback) {
         api.fetchChatAttachment(message.conversationId, message.id, ChatMedia.AUDIO)
     }

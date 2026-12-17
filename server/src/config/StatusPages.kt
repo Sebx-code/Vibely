@@ -1,4 +1,4 @@
-package org.example.tinder.server.config
+package com.sebxcode.vibely.server.config
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
@@ -8,13 +8,13 @@ import io.ktor.server.response.respond
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
-import org.example.tinder.server.dto.ApiError
-import org.example.tinder.server.exception.BusinessException
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.ExternalServiceException
-import org.example.tinder.server.exception.ForbiddenException
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.exception.ValidationException
+import com.sebxcode.vibely.server.dto.ApiError
+import com.sebxcode.vibely.server.exception.BusinessException
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.ExternalServiceException
+import com.sebxcode.vibely.server.exception.ForbiddenException
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.exception.ValidationException
 
 fun Application.configureStatusPages() {
     install(StatusPages) {

@@ -1,14 +1,14 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 import io.ktor.server.routing.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
-import org.example.tinder.api.*
-import org.example.tinder.server.help.LocalHelp
-import org.example.tinder.server.help.HelpService
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.plugins.authenticateStudent
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.help.LocalHelp
+import com.sebxcode.vibely.server.help.HelpService
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.plugins.authenticateStudent
 fun Route.helpRoutes() {
     post("/api/help") {
         authenticateFirebase() ?: return@post

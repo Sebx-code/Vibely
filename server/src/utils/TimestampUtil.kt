@@ -1,4 +1,4 @@
-package org.example.tinder.server.utils
+package com.sebxcode.vibely.server.utils
 
 import com.google.cloud.Timestamp
 import java.time.Instant

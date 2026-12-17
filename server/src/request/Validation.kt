@@ -1,9 +1,9 @@
-package org.example.tinder.server.request
+package com.sebxcode.vibely.server.request
 
 import java.net.URI
 import java.time.LocalDate
-import org.example.tinder.server.exception.BusinessException
-import org.example.tinder.server.exception.ValidationException
+import com.sebxcode.vibely.server.exception.BusinessException
+import com.sebxcode.vibely.server.exception.ValidationException
 
 const val MAX_PHOTO_BYTES = 5 * 1024 * 1024
 

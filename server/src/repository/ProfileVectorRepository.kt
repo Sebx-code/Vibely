@@ -1,4 +1,4 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 /** Future Firestore vector adapter, scoped to candidate IDs authorized by discovery. */
 fun interface ProfileVectorRepository {

@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import io.github.jan.supabase.*
 import io.github.jan.supabase.auth.*

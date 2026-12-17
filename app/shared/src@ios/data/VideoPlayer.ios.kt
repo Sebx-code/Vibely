@@ -1,7 +1,7 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import androidx.compose.foundation.layout.aspectRatio
-import org.example.tinder.ui.t
+import com.sebxcode.vibely.ui.t
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue

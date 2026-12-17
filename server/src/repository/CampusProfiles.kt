@@ -1,6 +1,6 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
-import org.example.tinder.api.*
+import com.sebxcode.vibely.api.*
 import java.time.LocalDate
 import java.util.UUID
 

@@ -79,7 +79,7 @@ def main():
             env.pop(key,None)
         env.update(ADMIN_AUTH_PROVIDER="supabase",KTOR_API_URL="http://127.0.0.1:8082")
         os.execvpe("npm",["npm","--prefix","admin","run","dev","--","--hostname","127.0.0.1"],env)
-    env.update(VIBELY_BACKEND="supabase", TINDER_PORT="8082",
+    env.update(VIBELY_BACKEND="supabase", VIBELY_PORT="8082",
                VIBELY_DB_URL="jdbc:postgresql://127.0.0.1:54322/postgres",
                VIBELY_DB_USER=url.username, VIBELY_DB_PASSWORD=url.password,
                SUPABASE_SECRET_KEY=values.get("SECRET_KEY") or values["SERVICE_ROLE_KEY"])

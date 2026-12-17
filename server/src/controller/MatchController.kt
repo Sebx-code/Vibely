@@ -1,11 +1,11 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.MatchService
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.MatchService
 
 fun Route.matchRoutes(service: MatchService) {
     get("/api/matches") {

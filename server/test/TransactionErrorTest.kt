@@ -1,9 +1,9 @@
-package org.example.tinder.server
+package com.sebxcode.vibely.server
 import io.ktor.server.testing.*
 import io.ktor.server.routing.*
 import io.ktor.client.request.*
 import io.ktor.http.*
-import org.example.tinder.server.plugins.*
+import com.sebxcode.vibely.server.plugins.*
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.CompletionException
 import kotlin.test.*

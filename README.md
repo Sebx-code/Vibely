@@ -6,6 +6,8 @@ Réseau social sur Android et iOS pour les 18–35 ans, d’abord au Cameroun. A
 
 [Charte graphique v2, décisions de contraste et ressources](docs/CHARTE_V2.md)
 
+Android et iOS utilisent l’identifiant `com.sebxcode.vibely`. Cette version s’installe séparément des prototypes précédents. La configuration Firebase locale doit correspondre à cet identifiant.
+
 ## Lancer en local
 
 Prévoir Docker, Node 24, JDK 21, les outils Android, Xcode sur macOS pour iOS, Python 3 et les utilitaires PostgreSQL. Le lanceur Kotlin est fourni dans le dépôt. Utiliser uniquement des identités et justificatifs fictifs.

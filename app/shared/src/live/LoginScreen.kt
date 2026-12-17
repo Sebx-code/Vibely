@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -16,8 +16,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
-import org.example.tinder.resources.*
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.resources.*
+import com.sebxcode.vibely.ui.*
 import org.jetbrains.compose.resources.painterResource
 
 @Composable

@@ -1,4 +1,4 @@
-package org.example.tinder.server.utils
+package com.sebxcode.vibely.server.utils
 
 import java.time.LocalDate
 import java.time.Period

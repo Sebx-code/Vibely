@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.*
@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.ui.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -16,17 +16,17 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.example.tinder.api.CommunityPost
-import org.example.tinder.api.CircleDto
-import org.example.tinder.api.CircleMember
-import org.example.tinder.data.ApiFailure
+import com.sebxcode.vibely.api.CommunityPost
+import com.sebxcode.vibely.api.CircleDto
+import com.sebxcode.vibely.api.CircleMember
+import com.sebxcode.vibely.data.ApiFailure
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import org.example.tinder.data.PickedPhoto
-import org.example.tinder.data.rememberPhotoPicker
+import com.sebxcode.vibely.data.PickedPhoto
+import com.sebxcode.vibely.data.rememberPhotoPicker
 
 @Composable
 internal fun CommunityFeed(state: LiveState) {
@@ -41,8 +41,8 @@ internal fun CommunityFeed(state: LiveState) {
                     Text(t("VIBELY / LE FIL", "VIBELY / FEED"), style = MaterialTheme.eyebrow, color = MaterialTheme.vibe.link)
                     Text(t("Ça dit quoi ?", "What’s up?"), style = MaterialTheme.typography.headlineMedium)
                     Text(t("Les délires du jour, les bons plans et les sorties qui se préparent.", "Today’s stories, good finds and plans in the making."))
-                    VTextButton(onClick = { state.navigateTo(org.example.tinder.ui.Destination.Create) }) {
-                        Text(if (state.verification?.status == org.example.tinder.api.VerificationStatus.PENDING)
+                    VTextButton(onClick = { state.navigateTo(com.sebxcode.vibely.ui.Destination.Create) }) {
+                        Text(if (state.verification?.status == com.sebxcode.vibely.api.VerificationStatus.PENDING)
                             t("Suivre ma vérification", "Check my status") else t("Publier sur le fil →", "Post to the feed →"))
                     }
                 }
@@ -201,13 +201,13 @@ internal fun CreatePost(state: LiveState) {
     var draft by remember { mutableStateOf("") }
     val photos = remember { mutableStateListOf<Pair<PickedPhoto,String>>() }
     var video by remember { mutableStateOf<ByteArray?>(null) }
-    val chooseVideo = org.example.tinder.data.rememberVideoPicker { bytes ->
+    val chooseVideo = com.sebxcode.vibely.data.rememberVideoPicker { bytes ->
         if (bytes != null && photos.isEmpty()) video = bytes
     }
     var sensitive by remember { mutableStateOf(false) }
     val picker = rememberPhotoPicker({ picked ->
         if (picked != null && photos.size < 4) {
-            if (photos.sumOf { it.first.bytes.size } + picked.bytes.size > org.example.tinder.api.MAX_ALBUM_BYTES)
+            if (photos.sumOf { it.first.bytes.size } + picked.bytes.size > com.sebxcode.vibely.api.MAX_ALBUM_BYTES)
                 state.error = if (en) "Choose up to 12 MB of photos." else "Choisis au maximum 12 Mo de photos."
             else photos.add(picked to "")
         }
@@ -235,7 +235,7 @@ internal fun CreatePost(state: LiveState) {
                 if (clip == null) VOutlinedButton(chooseVideo, enabled = !state.busy) {
                     Text(t("Ajouter une vidéo MP4 · 10 Mo max.", "Add MP4 video · up to 10 MB"))
                 } else {
-                    org.example.tinder.data.VideoPlayer(clip,Modifier.fillMaxWidth())
+                    com.sebxcode.vibely.data.VideoPlayer(clip,Modifier.fillMaxWidth())
                     VTextButton({ video = null }, enabled = !state.busy) { Text(t("Retirer la vidéo", "Remove video")) }
                 }
             }
@@ -262,9 +262,9 @@ internal fun CreatePost(state: LiveState) {
 @Composable
 internal fun VibelyExplore(state: LiveState) {
     val en = LocalEnglish.current
-    var safety by remember { mutableStateOf<org.example.tinder.api.UserResponse?>(null) }
+    var safety by remember { mutableStateOf<com.sebxcode.vibely.api.UserResponse?>(null) }
     safety?.let { person -> LiveSafety(state,person.uid,person.displayName) { safety = null } }
-    var requests by remember { mutableStateOf<List<org.example.tinder.api.UserResponse>>(emptyList()) }
+    var requests by remember { mutableStateOf<List<com.sebxcode.vibely.api.UserResponse>>(emptyList()) }
     var requested by remember { mutableStateOf(setOf<String>()) }
     val exploreList = rememberLazyListState()
     val target = state.noticeTarget?.takeIf { it.kind == "FRIEND" }?.targetId

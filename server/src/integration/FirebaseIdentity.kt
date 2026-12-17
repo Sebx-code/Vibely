@@ -1,10 +1,10 @@
-package org.example.tinder.server.integration
+package com.sebxcode.vibely.server.integration
 
 import com.google.firebase.auth.FirebaseAuthException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.config.FirebaseService
-import org.example.tinder.server.exception.UnauthorizedException
+import com.sebxcode.vibely.server.config.FirebaseService
+import com.sebxcode.vibely.server.exception.UnauthorizedException
 
 fun interface IdentityVerifier {
     suspend fun verify(token: String, checkRevoked: Boolean): String

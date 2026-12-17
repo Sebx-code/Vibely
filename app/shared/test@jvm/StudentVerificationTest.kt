@@ -1,4 +1,4 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
@@ -6,14 +6,14 @@ import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.*
-import org.example.tinder.api.*
-import org.example.tinder.data.*
-import org.example.tinder.live.LiveState
-import org.example.tinder.ui.Destination
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.LiveState
+import com.sebxcode.vibely.ui.Destination
 
 class StudentVerificationTest {
     @Test fun vibelyShowsFeedAndPromptsOnlyForParticipation() = runBlocking {
-        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true),
+        val api = VibelyApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true),
             HttpClient(MockEngine { error("Navigation must not send requests") }))
         try {
             val state = LiveState(api, this)
@@ -72,7 +72,7 @@ class StudentVerificationTest {
             }
             respond(json, headers = headersOf(HttpHeaders.ContentType, "application/json"))
         })
-        val api = TinderApi(ConnectionConfig("http://localhost:8082","key"), http)
+        val api = VibelyApi(ConnectionConfig("http://localhost:8082","key"), http)
         try {
             api.signIn("student@example.test", "password")
             val state = LiveState(api, this)

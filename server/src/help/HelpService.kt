@@ -1,6 +1,6 @@
-package org.example.tinder.server.help
+package com.sebxcode.vibely.server.help
 
-import org.example.tinder.api.*
+import com.sebxcode.vibely.api.*
 import java.text.Normalizer
 import java.net.URI
 import java.net.http.*

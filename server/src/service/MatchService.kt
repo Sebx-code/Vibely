@@ -1,16 +1,16 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.ApiSuccess
-import org.example.tinder.server.dto.ConversationUserSummary
-import org.example.tinder.server.dto.MatchResponse
-import org.example.tinder.server.exception.ForbiddenException
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.models.Match
-import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.repository.BlockRepository
-import org.example.tinder.server.repository.MatchRepository
-import org.example.tinder.server.repository.UserRepository
-import org.example.tinder.server.utils.TimestampUtil
+import com.sebxcode.vibely.server.dto.ApiSuccess
+import com.sebxcode.vibely.server.dto.ConversationUserSummary
+import com.sebxcode.vibely.server.dto.MatchResponse
+import com.sebxcode.vibely.server.exception.ForbiddenException
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.models.Match
+import com.sebxcode.vibely.server.models.MatchStatus
+import com.sebxcode.vibely.server.repository.BlockRepository
+import com.sebxcode.vibely.server.repository.MatchRepository
+import com.sebxcode.vibely.server.repository.UserRepository
+import com.sebxcode.vibely.server.utils.TimestampUtil
 
 class MatchService(
     private val matchRepo: MatchRepository,

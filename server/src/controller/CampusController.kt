@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -8,11 +8,11 @@ import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
 import java.util.UUID
-import org.example.tinder.api.*
-import org.example.tinder.server.config.RequestWindow
-import org.example.tinder.server.exception.*
-import org.example.tinder.server.integration.supabase.CampusGateway
-import org.example.tinder.server.service.CampusService
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.config.RequestWindow
+import com.sebxcode.vibely.server.exception.*
+import com.sebxcode.vibely.server.integration.supabase.CampusGateway
+import com.sebxcode.vibely.server.service.CampusService
 
 private suspend fun ApplicationCall.image(): ByteArray {
     val bytes = receiveChannel().readBuffer(5L*1024*1024+1).readByteArray()
@@ -24,7 +24,7 @@ private fun ApplicationCall.cursor(key: String) = request.queryParameters[key]?.
 private suspend fun ApplicationCall.done() = respond(HttpStatusCode.NoContent)
 
 internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
-    val guide = org.example.tinder.server.service.HelpService("""
+    val guide = com.sebxcode.vibely.server.service.HelpService("""
         # Vérification de l’âge
         Vibely est ouvert aux 18–35 ans. Tu peux lire le fil dès la création de ton profil. Pour participer, envoie une photo d’un justificatif officiel avec ta date de naissance visible. Masque les autres données. En cas de refus, consulte le motif avant de réessayer.
         # Cercles privés
@@ -34,7 +34,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         # Publications
         Dans Créer, écris un texte ou ajoute une photo. Le bouton Signaler transmet le contenu à la modération.
     """.trimIndent())
-    val guideEn = org.example.tinder.server.service.HelpService("""
+    val guideEn = com.sebxcode.vibely.server.service.HelpService("""
         # Age verification
         Vibely is for people aged 18 to 35. You can read the feed right away. To participate, upload a photo of an official document showing your date of birth. Cover all other details.
         # Private circles
@@ -135,7 +135,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             require(call.request.contentType().withoutParameters() == ContentType.parse("video/mp4"))
             val caption = call.request.headers["X-Post-Caption"].orEmpty().decodeURLQueryComponent(plusIsSpace = true)
             val sensitive = call.request.headers["X-Post-Sensitive"]?.toBooleanStrict() ?: false
-            val bytes = call.receiveChannel().readBuffer(org.example.tinder.server.service.MAX_POST_VIDEO.toLong()+1).readByteArray()
+            val bytes = call.receiveChannel().readBuffer(com.sebxcode.vibely.server.service.MAX_POST_VIDEO.toLong()+1).readByteArray()
             call.respond(HttpStatusCode.Created,service.publishVideo(actor,NewPost(caption,sensitive),bytes))
         }
         post("/feed/photo") {

@@ -1,7 +1,7 @@
-package org.example.tinder.server.plugins
+package com.sebxcode.vibely.server.plugins
 
-import org.example.tinder.server.config.FirebaseService
-import org.example.tinder.server.service.StudentCommunityService
+import com.sebxcode.vibely.server.config.FirebaseService
+import com.sebxcode.vibely.server.service.StudentCommunityService
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -51,7 +51,7 @@ fun ApplicationCall.firebaseUid(): String = attributes[FirebaseUserKey]
 suspend fun RoutingContext.authenticateStudent(): String? {
     val uid = authenticateFirebase() ?: return null
     if (!StudentCommunityService().approved(uid)) {
-        call.respond(HttpStatusCode.Forbidden, org.example.tinder.api.ApiError("student_verification_required", "Vérifiez votre statut étudiant."))
+        call.respond(HttpStatusCode.Forbidden, com.sebxcode.vibely.api.ApiError("student_verification_required", "Vérifiez votre statut étudiant."))
         return null
     }
     return uid

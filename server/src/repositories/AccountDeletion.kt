@@ -1,6 +1,6 @@
-package org.example.tinder.server.repositories
+package com.sebxcode.vibely.server.repositories
 
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.server.config.FirebaseService
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.AuthErrorCode
 import com.google.cloud.firestore.Query
@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.utils.PhotoStorage
+import com.sebxcode.vibely.server.utils.PhotoStorage
 
 /** Restartable deletion: deny normal access first; delete Auth last. No background promise. */
 class AccountDeletion {

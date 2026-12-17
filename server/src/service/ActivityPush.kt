@@ -1,4 +1,4 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import com.google.auth.oauth2.ServiceAccountCredentials
 import java.net.URI
@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
-import org.example.tinder.server.repository.*
+import com.sebxcode.vibely.server.repository.*
 import org.slf4j.Logger
 
 @Serializable
@@ -133,7 +133,7 @@ private class FcmPush(private val client: HttpClient, private val project: Strin
                     put("collapse_key","vibely.activity")
                     putJsonObject("notification") {
                         put("channel_id","vibely_activity")
-                        put("click_action","org.example.tinder.OPEN_INBOX")
+                        put("click_action","com.sebxcode.vibely.OPEN_INBOX")
                         put("tag","vibely.activity")
                         put("visibility","SECRET")
                     }

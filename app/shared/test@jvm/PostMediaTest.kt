@@ -1,9 +1,9 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import kotlin.test.*
 import kotlinx.serialization.json.Json
-import org.example.tinder.api.*
-import org.example.tinder.data.isPickedMp4
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.isPickedMp4
 
 class PostMediaTest {
     @Test fun albumPreservesOrderMultilineCaptionAndBinaryData() {

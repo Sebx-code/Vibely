@@ -1,16 +1,16 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import com.google.cloud.firestore.FieldPath
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.server.config.FirebaseService
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.api.*
-import org.example.tinder.server.models.User
-import org.example.tinder.server.plugins.authenticateStudent
-import org.example.tinder.server.repositories.*
-import org.example.tinder.server.utils.*
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.plugins.authenticateStudent
+import com.sebxcode.vibely.server.repositories.*
+import com.sebxcode.vibely.server.utils.*
 import kotlin.math.ceil
 
 /** Returns only public fields; precise coordinates and birthdays never leave this route. */

@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
@@ -6,14 +6,14 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
-import org.example.tinder.server.request.AddPhotoRequest
-import org.example.tinder.server.request.MAX_PHOTO_BYTES
-import org.example.tinder.server.request.photoOrder
-import org.example.tinder.server.request.primaryFlag
-import org.example.tinder.server.request.validate
-import org.example.tinder.server.request.validatePhotoBytes
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.PhotoService
+import com.sebxcode.vibely.server.request.AddPhotoRequest
+import com.sebxcode.vibely.server.request.MAX_PHOTO_BYTES
+import com.sebxcode.vibely.server.request.photoOrder
+import com.sebxcode.vibely.server.request.primaryFlag
+import com.sebxcode.vibely.server.request.validate
+import com.sebxcode.vibely.server.request.validatePhotoBytes
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.PhotoService
 
 fun Route.photoRoutes(service: PhotoService) {
     post("/api/users/me/photos") {

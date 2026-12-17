@@ -1,14 +1,14 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.Json
 import kotlin.test.*
-import org.example.tinder.SessionFixtures.headers
-import org.example.tinder.api.*
-import org.example.tinder.data.*
-import org.example.tinder.live.*
+import com.sebxcode.vibely.SessionFixtures.headers
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.*
 
 class RecoveryTest {
     private val vault = TestVault().apply { write(SESSION_KEY,"previous") }

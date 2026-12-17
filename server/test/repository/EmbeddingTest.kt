@@ -1,4 +1,4 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import kotlin.test.*
 

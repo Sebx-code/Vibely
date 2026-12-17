@@ -1,10 +1,10 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
-import org.example.tinder.api.PostPhoto
+import com.sebxcode.vibely.api.PostPhoto
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import org.example.tinder.api.CommunityPost
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.CommunityPost
+import com.sebxcode.vibely.ui.*
 import kotlin.random.Random
 
 private const val ReferencePrefix = "vibely:post:"
@@ -109,7 +109,7 @@ internal fun PostBody(state: LiveState, post: CommunityPost, actions: @Composabl
             }
             val clip = video
             if (clip == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else org.example.tinder.data.VideoPlayer(clip,Modifier.fillMaxWidth())
+            else com.sebxcode.vibely.data.VideoPlayer(clip,Modifier.fillMaxWidth())
             VTextButton({ requested = false; video = null; failed = false }) {
                 Text(t("Fermer la vidéo", "Close video"))
             }

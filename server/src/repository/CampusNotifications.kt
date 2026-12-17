@@ -1,7 +1,7 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import java.util.UUID
-import org.example.tinder.api.ActivityNotice
+import com.sebxcode.vibely.api.ActivityNotice
 
 internal fun CampusQueries.inboxActive() =
     value("select id from private.profiles where id=? and active", uid) != null

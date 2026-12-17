@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import io.ktor.client.*
 import io.ktor.client.plugins.*
@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.*
-import org.example.tinder.api.*
+import com.sebxcode.vibely.api.*
 import kotlin.time.Clock
 
 expect fun platformApiUrl(): String
@@ -37,7 +37,7 @@ class ApiFailure(val status: Int, message: String, val code: String? = null): Ex
 class AuthSession(val uid: String, var idToken: String, var refreshToken: String, var expiresAt: Long)
 
 /** Only the Supabase refresh token may be persisted, through the mobile vault. */
-class TinderApi(
+class VibelyApi(
     val config: ConnectionConfig,
     private val http: HttpClient = createHttpClient(),
     internal val vault: DeviceVault? = null

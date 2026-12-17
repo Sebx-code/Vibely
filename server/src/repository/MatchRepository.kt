@@ -1,10 +1,10 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.config.FirebaseService
-import org.example.tinder.server.models.Match
-import org.example.tinder.server.models.MatchStatus
+import com.sebxcode.vibely.server.config.FirebaseService
+import com.sebxcode.vibely.server.models.Match
+import com.sebxcode.vibely.server.models.MatchStatus
 
 class MatchRepository {
 

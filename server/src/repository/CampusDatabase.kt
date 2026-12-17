@@ -1,4 +1,4 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -6,7 +6,7 @@ import java.sql.*
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.exception.*
+import com.sebxcode.vibely.server.exception.*
 
 internal class CampusDatabase(url: String, user: String, password: String) : AutoCloseable {
     init { require(url.matches(Regex("jdbc:postgresql://(localhost|127[.]0[.]0[.]1):[0-9]{1,5}/postgres"))) }

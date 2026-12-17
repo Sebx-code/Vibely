@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
@@ -6,12 +6,12 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
-import org.example.tinder.server.request.CreateUserRequest
-import org.example.tinder.server.request.UpdateUserRequest
-import org.example.tinder.server.request.validate
-import org.example.tinder.server.request.validateInterests
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.UserService
+import com.sebxcode.vibely.server.request.CreateUserRequest
+import com.sebxcode.vibely.server.request.UpdateUserRequest
+import com.sebxcode.vibely.server.request.validate
+import com.sebxcode.vibely.server.request.validateInterests
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.UserService
 
 fun Route.userRoutes(service: UserService) {
     post("/api/users") {

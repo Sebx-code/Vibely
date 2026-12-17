@@ -100,7 +100,7 @@ def run(mobile=False):
     mobile_test = None
     if mobile:
         mobile_test = subprocess.Popen(["./kotlin", "test", "-m", "shared", "-p", "jvm", "--include-classes",
-            "org.example.tinder.StudentVerificationE2ETest"], env={**os.environ, "STUDENT_REVIEW_E2E":"1",
+            "com.sebxcode.vibely.StudentVerificationE2ETest"], env={**os.environ, "STUDENT_REVIEW_E2E":"1",
             "REVIEW_TEST_EMAIL":student_email, "REVIEW_TEST_PASSWORD":password})
     def wait_pending():
         for _ in range(360):

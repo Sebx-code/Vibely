@@ -1,10 +1,10 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlin.test.*
 import kotlinx.coroutines.runBlocking
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.UnauthorizedException
-import org.example.tinder.server.integration.IdentityVerifier
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.UnauthorizedException
+import com.sebxcode.vibely.server.integration.IdentityVerifier
 
 class AuthServiceTest {
     @Test fun verifiedPrincipalOwnsTheRequest() = runBlocking {

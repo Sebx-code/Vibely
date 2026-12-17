@@ -1,8 +1,8 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.example.tinder.server.repository.AccountDeletionRepository
+import com.sebxcode.vibely.server.repository.AccountDeletionRepository
 
 class AccountDeletionService(private val records: AccountDeletionRepository, private val deleteIdentity: suspend (String) -> Unit) {
     private val lock = Mutex()

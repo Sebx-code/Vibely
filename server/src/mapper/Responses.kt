@@ -1,14 +1,14 @@
-package org.example.tinder.server.mapper
+package com.sebxcode.vibely.server.mapper
 
-import org.example.tinder.server.dto.MessageResponse
-import org.example.tinder.server.dto.PhotoResponse
-import org.example.tinder.server.dto.UserProfileResponse
-import org.example.tinder.server.dto.UserResponse
-import org.example.tinder.server.models.Message
-import org.example.tinder.server.models.User
-import org.example.tinder.server.models.UserPhoto
-import org.example.tinder.server.utils.AgeUtil
-import org.example.tinder.server.utils.TimestampUtil
+import com.sebxcode.vibely.server.dto.MessageResponse
+import com.sebxcode.vibely.server.dto.PhotoResponse
+import com.sebxcode.vibely.server.dto.UserProfileResponse
+import com.sebxcode.vibely.server.dto.UserResponse
+import com.sebxcode.vibely.server.models.Message
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.models.UserPhoto
+import com.sebxcode.vibely.server.utils.AgeUtil
+import com.sebxcode.vibely.server.utils.TimestampUtil
 
 fun UserPhoto.toResponse() = PhotoResponse(id, storagePath, displayOrder, isPrimary)
 

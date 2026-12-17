@@ -1,14 +1,14 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import com.google.cloud.Timestamp
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.config.FirebaseService
-import org.example.tinder.server.models.Conversation
-import org.example.tinder.server.models.Match
-import org.example.tinder.server.models.Swipe
-import org.example.tinder.server.models.SwipeDirection
+import com.sebxcode.vibely.server.config.FirebaseService
+import com.sebxcode.vibely.server.models.Conversation
+import com.sebxcode.vibely.server.models.Match
+import com.sebxcode.vibely.server.models.Swipe
+import com.sebxcode.vibely.server.models.SwipeDirection
 
 internal fun recordId(vararg values: String): String = MessageDigest.getInstance("SHA-256")
     .digest(values.joinToString("\u0000").toByteArray()).joinToString("") { "%02x".format(it) }

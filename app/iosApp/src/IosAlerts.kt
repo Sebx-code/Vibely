@@ -1,10 +1,10 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import org.example.tinder.live.DeviceAlerts
+import com.sebxcode.vibely.live.DeviceAlerts
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.*

@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -8,8 +8,8 @@ import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import java.util.UUID
 import kotlinx.io.readByteArray
-import org.example.tinder.server.service.CampusService
-import org.example.tinder.server.service.ChatAttachmentKind
+import com.sebxcode.vibely.server.service.CampusService
+import com.sebxcode.vibely.server.service.ChatAttachmentKind
 
 internal fun Route.chatAttachmentRoutes(service: CampusService, authenticate: suspend ApplicationCall.() -> UUID) {
     post("/conversations/{id}/messages/attachments/{kind}") {

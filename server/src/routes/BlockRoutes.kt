@@ -1,15 +1,15 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.api.*
-import org.example.tinder.server.models.Block
-import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.repositories.BlockRepository
-import org.example.tinder.server.repositories.MatchRepository
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.models.Block
+import com.sebxcode.vibely.server.models.MatchStatus
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.repositories.BlockRepository
+import com.sebxcode.vibely.server.repositories.MatchRepository
 
 fun Route.blockRoutes() {
     val blockRepo = BlockRepository()

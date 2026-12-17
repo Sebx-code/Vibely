@@ -1,4 +1,4 @@
-package org.example.tinder.server
+package com.sebxcode.vibely.server
 
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -6,12 +6,12 @@ import io.ktor.server.netty.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.*
-import org.example.tinder.server.config.*
-import org.example.tinder.server.controller.campusRoutes
-import org.example.tinder.server.integration.supabase.*
-import org.example.tinder.server.repository.CampusDatabase
-import org.example.tinder.server.service.ActivityPush
-import org.example.tinder.server.service.CampusService
+import com.sebxcode.vibely.server.config.*
+import com.sebxcode.vibely.server.controller.campusRoutes
+import com.sebxcode.vibely.server.integration.supabase.*
+import com.sebxcode.vibely.server.repository.CampusDatabase
+import com.sebxcode.vibely.server.service.ActivityPush
+import com.sebxcode.vibely.server.service.CampusService
 
 internal fun startCampus() {
     fun required(key: String) = requireNotNull(System.getenv(key)) { "Variable manquante : $key" }
@@ -20,7 +20,7 @@ internal fun startCampus() {
         System.getenv("VIBELY_DB_USER") ?: "postgres",required("VIBELY_DB_PASSWORD"))
     try {
         val push = ActivityPush.configured()
-        embeddedServer(Netty,port = System.getenv("TINDER_PORT")?.toInt() ?: 8082, host="127.0.0.1") {
+        embeddedServer(Netty,port = System.getenv("VIBELY_PORT")?.toInt() ?: 8082, host="127.0.0.1") {
             campusModule(db,gateway,push)
             launch {
                 while (isActive) {

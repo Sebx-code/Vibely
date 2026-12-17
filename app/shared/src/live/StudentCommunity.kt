@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -11,10 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.example.tinder.api.VerificationStatus
-import org.example.tinder.ui.*
-import org.example.tinder.data.PickedPhoto
-import org.example.tinder.data.rememberPhotoPicker
+import com.sebxcode.vibely.api.VerificationStatus
+import com.sebxcode.vibely.ui.*
+import com.sebxcode.vibely.data.PickedPhoto
+import com.sebxcode.vibely.data.rememberPhotoPicker
 
 @Composable
 internal fun VerificationScreen(state: LiveState) {

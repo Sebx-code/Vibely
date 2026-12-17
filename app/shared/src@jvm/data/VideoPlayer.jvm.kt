@@ -1,6 +1,6 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
-import org.example.tinder.ui.t
+import com.sebxcode.vibely.ui.t
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 

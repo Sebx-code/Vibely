@@ -1,4 +1,4 @@
-package org.example.tinder.ui
+package com.sebxcode.vibely.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -13,17 +13,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
-import org.example.tinder.resources.Res
-import org.example.tinder.resources.plus_jakarta_sans
+import com.sebxcode.vibely.resources.Res
+import com.sebxcode.vibely.resources.plus_jakarta_sans
 
-object TinderColors {
+object VibelyColors {
     val Primary = Color(0xFF6C4CF1)
     val Like = Color(0xFF168562)
     val Pass = Color(0xFFE5415D)
 }
 
 @Composable
-fun TinderTheme(dark: Boolean = isSystemInDarkTheme(), highContrast: Boolean = false, content: @Composable () -> Unit) {
+fun VibelyTheme(dark: Boolean = isSystemInDarkTheme(), highContrast: Boolean = false, content: @Composable () -> Unit) {
     val family = FontFamily(Font(Res.font.plus_jakarta_sans))
     val base = if (dark) darkColorScheme(
         primary = Color(0xFFC5B8FF),
@@ -127,7 +127,7 @@ internal val LightRoles = VibeColors(
     Color(0xFF1B7F4B), Color(0xFFDDF5E7), Color(0xFF0B3D23),
     Color(0xFF8A5A00), Color(0xFFFFEFC7), Color(0xFF402B00),
     Color(0xFF1F63C6), Color(0xFFE1ECFF), Color(0xFF0C2A5C),
-    TinderColors.Primary, Color.White, Color(0xFFEAE5FF), Color(0xFF28165F)
+    VibelyColors.Primary, Color.White, Color(0xFFEAE5FF), Color(0xFF28165F)
 )
 internal val DarkRoles = VibeColors(
     Color(0xFFC0AEFF), Color(0xFF75728A), Color(0xFF827F98),

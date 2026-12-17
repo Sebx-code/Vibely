@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,18 +20,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import org.example.tinder.api.MessageResponse
-import org.example.tinder.api.VOICE_MAX_SECONDS
-import org.example.tinder.api.VoiceWav
-import org.example.tinder.data.ChatAttachment
-import org.example.tinder.data.ChatMedia
-import org.example.tinder.data.TinderApi
-import org.example.tinder.data.VoiceCaptureFailure
-import org.example.tinder.data.rememberChatVoiceRecorder
-import org.example.tinder.data.rememberPhotoPicker
-import org.example.tinder.ui.VButton
-import org.example.tinder.ui.VTextButton
-import org.example.tinder.ui.t
+import com.sebxcode.vibely.api.MessageResponse
+import com.sebxcode.vibely.api.VOICE_MAX_SECONDS
+import com.sebxcode.vibely.api.VoiceWav
+import com.sebxcode.vibely.data.ChatAttachment
+import com.sebxcode.vibely.data.ChatMedia
+import com.sebxcode.vibely.data.VibelyApi
+import com.sebxcode.vibely.data.VoiceCaptureFailure
+import com.sebxcode.vibely.data.rememberChatVoiceRecorder
+import com.sebxcode.vibely.data.rememberPhotoPicker
+import com.sebxcode.vibely.ui.VButton
+import com.sebxcode.vibely.ui.VTextButton
+import com.sebxcode.vibely.ui.t
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.time.TimeSource
 
@@ -148,7 +148,7 @@ internal fun ChatAttachmentComposer(state: LiveState, chat: String, playback: Ch
 }
 
 @Composable
-internal fun ChatPhoto(api: TinderApi, message: MessageResponse) {
+internal fun ChatPhoto(api: VibelyApi, message: MessageResponse) {
     val owner = api.session?.uid
     var image by remember(message.id, owner) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(message.id, owner) { mutableStateOf(false) }

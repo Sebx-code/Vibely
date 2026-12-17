@@ -1,6 +1,6 @@
-# Architecture de Tinder
+# Architecture de Vibely
 
-Le serveur Kotlin/JVM utilise Ktor sur Netty. Le client Compose Multiplatform et le serveur compilent les mêmes contrats sérialisables depuis le module `core`. Le projet utilise les racines Amper `src`, `resources` et `test`. Le préfixe des packages du backend est `org.example.tinder.server`.
+Le serveur Kotlin/JVM utilise Ktor sur Netty. Le client Compose Multiplatform et le serveur compilent les mêmes contrats sérialisables depuis le module `core`. Le projet utilise les racines Amper `src`, `resources` et `test`. Le préfixe des packages du backend est `com.sebxcode.vibely.server`.
 
 ## Dépendances
 
@@ -135,7 +135,7 @@ export GOOGLE_APPLICATION_CREDENTIALS="/chemin/prive/compte-de-service.json"
 ./kotlin run -m server
 ```
 
-Dans un autre terminal, lancer `./kotlin run -m desktopApp --no-compose-hot-reload`. Le serveur utilise le port 8082. `TINDER_PORT` surcharge ce port et `TINDER_API_URL` ajuste l’adresse du client JVM. Pour l’émulateur Android, le client utilise `10.0.2.2:8082`. `CORS_ORIGINS` accepte une liste d’origines Web séparées par une virgule. `UPLOAD_DIR` désigne le volume persistant des photos.
+Dans un autre terminal, lancer `./kotlin run -m desktopApp --no-compose-hot-reload`. Le serveur utilise le port 8082. `VIBELY_PORT` surcharge ce port et `VIBELY_API_URL` ajuste l’adresse du client JVM. Pour l’émulateur Android, le client utilise `10.0.2.2:8082`. `CORS_ORIGINS` accepte une liste d’origines Web séparées par une virgule. `UPLOAD_DIR` désigne le volume persistant des photos.
 
 Les clients obtiennent et renouvellent leurs jetons auprès de Firebase Auth et interrogent Ktor pour les opérations métier. La messagerie actualise ses données par HTTP. La suppression d’un compte utilise un marqueur persistant, nettoie ses relations et ses photos, supprime l’identité Auth et finalise le marqueur. Une tâche du serveur reprend les suppressions interrompues chaque minute.
 

@@ -1,4 +1,4 @@
-package org.example.tinder.server.config
+package com.sebxcode.vibely.server.config
 
 import com.google.auth.oauth2.GoogleCredentials
 import com.google.auth.oauth2.AccessToken

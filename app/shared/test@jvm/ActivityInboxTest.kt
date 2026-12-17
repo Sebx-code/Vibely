@@ -1,4 +1,4 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
@@ -6,16 +6,16 @@ import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import kotlin.test.*
-import org.example.tinder.api.ActivityNotice
-import org.example.tinder.data.*
-import org.example.tinder.live.*
+import com.sebxcode.vibely.api.ActivityNotice
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.*
 
 class ActivityInboxTest {
     private val first = ActivityNotice("1", "MESSAGE", "chat", "Luc", 100)
     private val second = ActivityNotice("2", "COMMENT", "post", "Léa", 200)
 
-    private fun api(handler: MockRequestHandler): TinderApi =
-        TinderApi(ConnectionConfig("http://127.0.0.1:8082", "test"), HttpClient(MockEngine(handler)))
+    private fun api(handler: MockRequestHandler): VibelyApi =
+        VibelyApi(ConnectionConfig("http://127.0.0.1:8082", "test"), HttpClient(MockEngine(handler)))
 
     @Test fun baselineAndUpdatesDoNotReplayOrRevealNames() {
         val api = api { error("Unexpected request") }

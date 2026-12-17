@@ -1,11 +1,11 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.api.ReviewDecision
-import org.example.tinder.api.StudentStatus
-import org.example.tinder.server.repository.StudentCommunityRepository
-import org.example.tinder.server.repositories.BlockRepository
+import com.sebxcode.vibely.api.ReviewDecision
+import com.sebxcode.vibely.api.StudentStatus
+import com.sebxcode.vibely.server.repository.StudentCommunityRepository
+import com.sebxcode.vibely.server.repositories.BlockRepository
 
 class StudentCommunityService(
     private val store: StudentCommunityRepository = StudentCommunityRepository(),

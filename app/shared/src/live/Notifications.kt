@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -13,10 +13,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import org.example.tinder.api.ActivityNotice
-import org.example.tinder.api.CommunityPost
-import org.example.tinder.data.ApiFailure
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.ActivityNotice
+import com.sebxcode.vibely.api.CommunityPost
+import com.sebxcode.vibely.data.ApiFailure
+import com.sebxcode.vibely.ui.*
 
 @Composable
 internal fun SyncInbox(state: LiveState) {

@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -15,11 +15,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
-import org.example.tinder.api.*
-import org.example.tinder.data.ApiFailure
-import org.example.tinder.data.CityResult
-import org.example.tinder.data.rememberPhotoPicker
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.ApiFailure
+import com.sebxcode.vibely.data.CityResult
+import com.sebxcode.vibely.data.rememberPhotoPicker
+import com.sebxcode.vibely.ui.*
 import kotlin.time.Clock
 
 internal val defaultInterestCatalog = mapOf(

@@ -1,13 +1,13 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.*
-import org.example.tinder.api.*
-import org.example.tinder.server.exception.*
-import org.example.tinder.server.repository.*
-import org.example.tinder.server.integration.supabase.CampusGateway
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.exception.*
+import com.sebxcode.vibely.server.repository.*
+import com.sebxcode.vibely.server.integration.supabase.CampusGateway
 
 internal class CampusService(private val db: CampusDatabase, private val gateway: CampusGateway,
     private val push: ActivityPush = ActivityPush.disabled()) {

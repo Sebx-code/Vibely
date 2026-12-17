@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import androidx.compose.runtime.*
 

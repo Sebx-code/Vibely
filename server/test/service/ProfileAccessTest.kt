@@ -1,7 +1,7 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlin.test.*
-import org.example.tinder.server.utils.canViewProfile
+import com.sebxcode.vibely.server.utils.canViewProfile
 
 class ProfileAccessTest {
     @Test fun blockedOrHiddenProfilesAreNotVisibleToOthers() {

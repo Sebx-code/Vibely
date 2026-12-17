@@ -4,7 +4,7 @@ L’application fonctionne sans identifiants de fournisseur. Pour tester la livr
 
 ## Android
 
-Enregistrer le package Android de la variante dans Firebase. Le projet utilise actuellement `org.example.tinder`. Vérifier l’identifiant final de l’APK. Créer localement `app/androidApp/res/values/vibely_firebase.xml`, ignoré par Git, avec les valeurs du client correspondant dans la configuration Firebase. Remplacer les quatre valeurs avant compilation.
+Enregistrer le package Android de la variante dans Firebase. Le projet utilise actuellement `com.sebxcode.vibely`. Vérifier l’identifiant final de l’APK. Créer localement `app/androidApp/res/values/vibely_firebase.xml`, ignoré par Git, avec les valeurs du client correspondant dans la configuration Firebase. Remplacer les quatre valeurs avant compilation.
 
 ```xml
 <resources>
@@ -15,7 +15,7 @@ Enregistrer le package Android de la variante dans Firebase. Le projet utilise a
 </resources>
 ```
 
-Compiler avec `./kotlin build -m androidApp`. Utiliser un appareil avec les services Google Play. L’initialisation automatique de la messagerie est désactivée. Le client demande le jeton après consentement. En arrière-plan, FCM affiche le message sur le canal silencieux `vibely_activity`. L’action `org.example.tinder.OPEN_INBOX` ouvre le centre.
+Compiler avec `./kotlin build -m androidApp`. Utiliser un appareil avec les services Google Play. L’initialisation automatique de la messagerie est désactivée. Le client demande le jeton après consentement. En arrière-plan, FCM affiche le message sur le canal silencieux `vibely_activity`. L’action `com.sebxcode.vibely.OPEN_INBOX` ouvre le centre.
 
 ## iOS
 
@@ -34,7 +34,7 @@ Dans Xcode, sélectionner l’équipe et l’identifiant d’application associ�
 Le fichier [activity.apns](../tests/vibely/activity.apns) reproduit l’alerte générique du serveur. Sur un Mac compatible avec la cible `iosSimulatorArm64`, installer Vibely dans le simulateur, ouvrir une session de test vérifiée et autoriser les alertes locales. Placer l’application en arrière-plan, puis exécuter depuis la racine du dépôt, avec un seul simulateur démarré.
 
 ```sh
-xcrun simctl push booted org.example.tinder tests/vibely/activity.apns
+xcrun simctl push booted com.sebxcode.vibely tests/vibely/activity.apns
 ```
 
 Vérifier la bannière et l’ouverture du centre au toucher. Cette simulation ne crée aucune activité en base. Elle ne nécessite ni clé Apple ni abonnement et ne valide ni le jeton APNs ni la livraison depuis Ktor. L’activation de l’option distante exige une configuration réelle.

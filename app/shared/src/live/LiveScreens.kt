@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -23,12 +23,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
-import org.example.tinder.data.MAX_PICKED_PHOTO_BYTES
-import org.example.tinder.data.TinderApi
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.data.MAX_PICKED_PHOTO_BYTES
+import com.sebxcode.vibely.data.VibelyApi
+import com.sebxcode.vibely.ui.*
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-val LocalTinderApi = staticCompositionLocalOf<TinderApi?> { null }
+val LocalVibelyApi = staticCompositionLocalOf<VibelyApi?> { null }
 
 @Composable
 internal fun LivePhoto(
@@ -38,7 +38,7 @@ internal fun LivePhoto(
     avatarSize: Dp? = null,
     imageAlt: String? = null
 ) {
-    val api = LocalTinderApi.current
+    val api = LocalVibelyApi.current
     var bitmap by remember(url,api) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
     var attempt by remember(url) { mutableStateOf(0) }
@@ -60,7 +60,7 @@ internal fun LivePhoto(
                 val client = api ?: throw IllegalStateException("API non disponible")
                 client.fetchPhotoBytes(url)
             } else {
-                val http = TinderApi.createHttpClient()
+                val http = VibelyApi.createHttpClient()
                 try {
                     http.prepareGet(url).execute { response ->
                         require(response.status.isSuccess())

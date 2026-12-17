@@ -1,19 +1,19 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.dto.ApiSuccess
-import org.example.tinder.server.dto.PhotoResponse
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.mapper.toResponse
-import org.example.tinder.server.models.UserPhoto
-import org.example.tinder.server.repository.BlockRepository
-import org.example.tinder.server.repository.UserRepository
-import org.example.tinder.server.request.AddPhotoRequest
-import org.example.tinder.server.utils.PhotoStorage
-import org.example.tinder.server.utils.StoredPhoto
-import org.example.tinder.server.utils.canViewProfile
+import com.sebxcode.vibely.server.dto.ApiSuccess
+import com.sebxcode.vibely.server.dto.PhotoResponse
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.mapper.toResponse
+import com.sebxcode.vibely.server.models.UserPhoto
+import com.sebxcode.vibely.server.repository.BlockRepository
+import com.sebxcode.vibely.server.repository.UserRepository
+import com.sebxcode.vibely.server.request.AddPhotoRequest
+import com.sebxcode.vibely.server.utils.PhotoStorage
+import com.sebxcode.vibely.server.utils.StoredPhoto
+import com.sebxcode.vibely.server.utils.canViewProfile
 
 class PhotoService(private val userRepo: UserRepository, private val blockRepo: BlockRepository) {
     private fun normalize(photos: List<UserPhoto>): List<UserPhoto> {

@@ -1,13 +1,13 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.server.request.BlockRequest
-import org.example.tinder.server.request.validate
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.BlockService
+import com.sebxcode.vibely.server.request.BlockRequest
+import com.sebxcode.vibely.server.request.validate
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.BlockService
 
 fun Route.blockRoutes(service: BlockService) {
     post("/api/blocks") {

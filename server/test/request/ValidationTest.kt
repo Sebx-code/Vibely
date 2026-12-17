@@ -1,7 +1,7 @@
-package org.example.tinder.server.request
+package com.sebxcode.vibely.server.request
 
 import kotlin.test.*
-import org.example.tinder.server.exception.ValidationException
+import com.sebxcode.vibely.server.exception.ValidationException
 
 class ValidationTest {
     @Test fun profileDateAndBounds() {

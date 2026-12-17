@@ -1,9 +1,9 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import kotlin.test.*
 import kotlinx.coroutines.runBlocking
-import org.example.tinder.data.*
-import org.example.tinder.live.LiveState
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.LiveState
 
 class DevicePreferencesTest {
     @Test fun displayPreferencesSurviveRecreationAndSystemThemeClearsOverride() = runBlocking {
@@ -26,7 +26,7 @@ class DevicePreferencesTest {
         assertEquals(true,restored.english)
         restored.cycleTheme()
         assertNull(DisplayChoices(store).dark)
-        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082","test"))
+        val api = VibelyApi(ConnectionConfig("http://127.0.0.1:8082","test"))
         try {
             val state = LiveState(api,this,store)
             assertFalse(state.saveData)

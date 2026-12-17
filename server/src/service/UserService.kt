@@ -1,19 +1,19 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.ApiSuccess
-import org.example.tinder.server.dto.UserProfileResponse
-import org.example.tinder.server.dto.UserResponse
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.exception.ValidationException
-import org.example.tinder.server.mapper.toPrivate
-import org.example.tinder.server.mapper.toPublic
-import org.example.tinder.server.models.User
-import org.example.tinder.server.repository.BlockRepository
-import org.example.tinder.server.repository.UserRepository
-import org.example.tinder.server.request.CreateUserRequest
-import org.example.tinder.server.request.UpdateUserRequest
-import org.example.tinder.server.utils.AgeUtil
-import org.example.tinder.server.utils.canViewProfile
+import com.sebxcode.vibely.server.dto.ApiSuccess
+import com.sebxcode.vibely.server.dto.UserProfileResponse
+import com.sebxcode.vibely.server.dto.UserResponse
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.exception.ValidationException
+import com.sebxcode.vibely.server.mapper.toPrivate
+import com.sebxcode.vibely.server.mapper.toPublic
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.repository.BlockRepository
+import com.sebxcode.vibely.server.repository.UserRepository
+import com.sebxcode.vibely.server.request.CreateUserRequest
+import com.sebxcode.vibely.server.request.UpdateUserRequest
+import com.sebxcode.vibely.server.utils.AgeUtil
+import com.sebxcode.vibely.server.utils.canViewProfile
 
 class UserService(
     private val userRepo: UserRepository,

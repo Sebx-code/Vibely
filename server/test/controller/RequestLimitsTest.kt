@@ -1,7 +1,7 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import kotlin.test.*
-import org.example.tinder.server.config.RequestWindow
+import com.sebxcode.vibely.server.config.RequestWindow
 
 class RequestLimitsTest {
     @Test fun windowExpiresAndPeersHaveSeparateBudgets() {

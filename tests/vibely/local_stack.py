@@ -74,7 +74,7 @@ def review_in_console(student, reviewer, admin_token):
     assert "Tableau de bord" in web.form(web.WEB,"email",credentials_by_id[reviewer]).decode()
     login = credentials_by_id[student]
     client = subprocess.Popen(["./kotlin","test","-m","shared","-p","jvm","--include-classes",
-        "org.example.tinder.StudentVerificationE2ETest"], cwd=root,
+        "com.sebxcode.vibely.StudentVerificationE2ETest"], cwd=root,
         env={**os.environ,"VIBELY_STACK_E2E":"1","STUDENT_REVIEW_E2E":"1",
              "REVIEW_TEST_EMAIL":login["email"],"REVIEW_TEST_PASSWORD":login["password"]})
     try:

@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

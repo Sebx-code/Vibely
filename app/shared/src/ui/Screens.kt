@@ -1,4 +1,4 @@
-package org.example.tinder.ui
+package com.sebxcode.vibely.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*

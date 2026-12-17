@@ -1,7 +1,7 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlinx.coroutines.CancellationException
-import org.example.tinder.server.exception.ExternalServiceException
+import com.sebxcode.vibely.server.exception.ExternalServiceException
 
 class HealthService(private val probe: suspend () -> Unit) {
     suspend fun check() {

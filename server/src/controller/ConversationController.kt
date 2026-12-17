@@ -1,13 +1,13 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.server.request.SendMessageRequest
-import org.example.tinder.server.request.validate
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.ConversationService
+import com.sebxcode.vibely.server.request.SendMessageRequest
+import com.sebxcode.vibely.server.request.validate
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.ConversationService
 
 fun Route.conversationRoutes(service: ConversationService) {
     get("/api/conversations") {

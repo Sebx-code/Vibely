@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import androidx.compose.runtime.*
 import kotlinx.cinterop.BetaInteropApi
@@ -6,10 +6,10 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.launch
-import org.example.tinder.api.VOICE_MAX_SECONDS
-import org.example.tinder.api.VOICE_MAX_UPLOAD_BYTES
-import org.example.tinder.api.VOICE_SAMPLE_RATE
-import org.example.tinder.api.VoiceWav
+import com.sebxcode.vibely.api.VOICE_MAX_SECONDS
+import com.sebxcode.vibely.api.VOICE_MAX_UPLOAD_BYTES
+import com.sebxcode.vibely.api.VOICE_SAMPLE_RATE
+import com.sebxcode.vibely.api.VoiceWav
 import platform.AVFAudio.*
 import platform.CoreAudioTypes.kAudioFormatLinearPCM
 import platform.Foundation.*

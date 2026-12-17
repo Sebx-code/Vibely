@@ -1,16 +1,16 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.api.*
-import org.example.tinder.server.models.Message
-import org.example.tinder.server.models.MessageType
-import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.plugins.authenticateStudent
-import org.example.tinder.server.repositories.*
-import org.example.tinder.server.utils.TimestampUtil
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.models.Message
+import com.sebxcode.vibely.server.models.MessageType
+import com.sebxcode.vibely.server.models.MatchStatus
+import com.sebxcode.vibely.server.plugins.authenticateStudent
+import com.sebxcode.vibely.server.repositories.*
+import com.sebxcode.vibely.server.utils.TimestampUtil
 
 fun Route.conversationRoutes() {
     val matchRepo = MatchRepository()

@@ -1,6 +1,6 @@
-package org.example.tinder.server
+package com.sebxcode.vibely.server
 
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.server.config.FirebaseService
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
@@ -8,14 +8,14 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.http.*
 import kotlinx.coroutines.*
-import org.example.tinder.server.repositories.AccountDeletion
+import com.sebxcode.vibely.server.repositories.AccountDeletion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.plugins.configureCors
-import org.example.tinder.server.plugins.configureSerialization
-import org.example.tinder.server.plugins.configureStatusPages
-import org.example.tinder.server.routes.*
-import org.example.tinder.server.controller.studentCommunityRoutes
+import com.sebxcode.vibely.server.plugins.configureCors
+import com.sebxcode.vibely.server.plugins.configureSerialization
+import com.sebxcode.vibely.server.plugins.configureStatusPages
+import com.sebxcode.vibely.server.routes.*
+import com.sebxcode.vibely.server.controller.studentCommunityRoutes
 
 fun main() {
     val provider = System.getenv("VIBELY_BACKEND") ?: if (System.getenv("FIRESTORE_EMULATOR_HOST") != null) "firebase" else "supabase"
@@ -35,7 +35,7 @@ fun main() {
 
     embeddedServer(
         Netty,
-        port = System.getenv("TINDER_PORT")?.toInt() ?: 8082,
+        port = System.getenv("VIBELY_PORT")?.toInt() ?: 8082,
         host = "0.0.0.0",
         module = Application::module
     ).start(wait = true)
@@ -50,7 +50,7 @@ fun Application.module() {
     // Register routes
     routing {
         get("/") {
-            call.respondText("Tinder API is running")
+            call.respondText("Vibely API is running")
         }
 
         get("/health") {

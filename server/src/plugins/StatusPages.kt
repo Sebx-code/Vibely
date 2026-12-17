@@ -1,16 +1,16 @@
-package org.example.tinder.server.plugins
+package com.sebxcode.vibely.server.plugins
 
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.response.*
-import org.example.tinder.api.ApiError
+import com.sebxcode.vibely.api.ApiError
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.CompletionException
 
 fun Application.configureStatusPages() {
     install(StatusPages) {
-        exception<org.example.tinder.server.exception.BusinessException> { call, error ->
+        exception<com.sebxcode.vibely.server.exception.BusinessException> { call, error ->
             call.respond(HttpStatusCode.fromValue(error.status), ApiError(error.code, error.message.orEmpty()))
         }
         exception<io.ktor.server.plugins.BadRequestException> { call, _ ->

@@ -1,21 +1,21 @@
-package org.example.tinder
+package com.sebxcode.vibely
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
-import org.example.tinder.data.*
-import org.example.tinder.live.*
-import org.example.tinder.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.*
+import com.sebxcode.vibely.api.*
 import kotlin.test.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class LiveClientE2ETest {
     @Test fun twoAccountsThroughRealClientAndLiveState()=runBlocking {
-        assumeTrue(System.getenv("TINDER_E2E")=="1","Requires local demo emulators and fixture runner")
-        val fixture=Json.parseToJsonElement(Files.readString(Path.of("/tmp/tinder-e2e-accounts.json"))).jsonArray
-        val port = System.getenv("TINDER_PORT")?.toInt() ?: 8082
+        assumeTrue(System.getenv("VIBELY_E2E")=="1","Requires local demo emulators and fixture runner")
+        val fixture=Json.parseToJsonElement(Files.readString(Path.of("/tmp/vibely-e2e-accounts.json"))).jsonArray
+        val port = System.getenv("VIBELY_PORT")?.toInt() ?: 8082
         val config=ConnectionConfig("http://127.0.0.1:$port","demo-key","http://127.0.0.1:9099")
-        val a=TinderApi(config);val b=TinderApi(config)
+        val a=VibelyApi(config);val b=VibelyApi(config)
         try {
             val sa=LiveState(a,this);val sb=LiveState(b,this)
             for((index,state) in listOf(sa,sb).withIndex()) {
@@ -46,8 +46,8 @@ class LiveClientE2ETest {
             sb.poll()
             assertNotNull(sb.messages.getValue(id).first {it.id==incoming.id}.readAt)
             sa.profileDraft=ProfileDraft(sa.me).apply {bio="Brouillon gardé"}
-            sa.destination=org.example.tinder.ui.Destination.Messages
-            sa.destination=org.example.tinder.ui.Destination.Profile
+            sa.destination=com.sebxcode.vibely.ui.Destination.Messages
+            sa.destination=com.sebxcode.vibely.ui.Destination.Profile
             assertEquals("Brouillon gardé",sa.profileDraft?.bio)
             val old=sa.me!!.bio
             a.updateProfile(UpdateUserRequest(bio="Profil modifié depuis le client"))

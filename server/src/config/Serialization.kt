@@ -1,4 +1,4 @@
-package org.example.tinder.server.config
+package com.sebxcode.vibely.server.config
 
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*

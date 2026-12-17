@@ -5,19 +5,19 @@ réussis** (dont un scénario utilisant le véritable client Kotlin et deux `Liv
 **11 tests serveur réussis**. Le détail HTTP est dans [latest-results.json](latest-results.json).
 
 Le backend Ktor, Firebase Auth et Firestore communiquent réellement en HTTP/gRPC.
-Les deux comptes sont créés dans le projet d'émulation `demo-tinder-e2e`, sans toucher
+Les deux comptes sont créés dans le projet d'émulation `demo-vibely-e2e`, sans toucher
 au projet Firebase distant. Leurs identifiants temporaires restent dans un fichier
 local de permissions 0600, supprimé à la fin du scénario.
 
 ## Rejouer
 
 Prérequis : Java 21, Node et Firebase CLI, Python 3, toolchain `./kotlin`.
-Exécuter depuis la racine du dépôt. Pour conserver le backend habituel sur 8082, définir `TINDER_PORT=18082` dans les terminaux du serveur de test, du scénario HTTP et du client JVM. Aucun fichier de compte de service n'est nécessaire.
+Exécuter depuis la racine du dépôt. Pour conserver le backend habituel sur 8082, définir `VIBELY_PORT=18082` dans les terminaux du serveur de test, du scénario HTTP et du client JVM. Aucun fichier de compte de service n'est nécessaire.
 
 Terminal 1 :
 
 ```sh
-FIREBASE_EMULATORS_PATH=/tmp NODE_OPTIONS=--use-system-ca firebase emulators:start --only auth,firestore --project demo-tinder-e2e --config tests/e2e/firebase.json
+FIREBASE_EMULATORS_PATH=/tmp NODE_OPTIONS=--use-system-ca firebase emulators:start --only auth,firestore --project demo-vibely-e2e --config tests/e2e/firebase.json
 ```
 
 Le CLI télécharge le JAR Firestore au premier lancement si absent de `/tmp`.
@@ -26,7 +26,7 @@ Attendre que les émulateurs soient prêts (Auth 9099, Firestore 8085).
 Terminal 2 :
 
 ```sh
-FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 GCLOUD_PROJECT=demo-tinder-e2e UPLOAD_DIR=/tmp/tinder-e2e-photos ./kotlin run -m server
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 GCLOUD_PROJECT=demo-vibely-e2e UPLOAD_DIR=/tmp/vibely-e2e-photos ./kotlin run -m server
 ```
 
 Le serveur exige les deux émulateurs sur loopback et un identifiant `demo-`.
@@ -41,15 +41,15 @@ E2E_PAUSE=1 python3 tests/e2e/run.py
 À l'affichage de `FIXTURES_READY`, exécuter dans un autre terminal :
 
 ```sh
-TINDER_E2E=1 ./kotlin test -m shared -p jvm --include-classes org.example.tinder.LiveClientE2ETest --include-classes org.example.tinder.TinderApiTest --include-classes org.example.tinder.LiveStateTest --include-classes org.example.tinder.ProfileValidationTest
+VIBELY_E2E=1 ./kotlin test -m shared -p jvm --include-classes com.sebxcode.vibely.LiveClientE2ETest --include-classes com.sebxcode.vibely.VibelyApiTest --include-classes com.sebxcode.vibely.LiveStateTest --include-classes com.sebxcode.vibely.ProfileValidationTest
 ./kotlin test -m server -p jvm
-touch /tmp/tinder-e2e-continue
+touch /tmp/vibely-e2e-continue
 ```
 
 La dernière commande autorise la suite du scénario HTTP : rupture du match,
 blocage, suppression des deux comptes et contrôle des données restantes.
 Sans `E2E_PAUSE=1`, le script HTTP s'exécute seul, sans laisser le temps au test client.
-Sans `TINDER_E2E=1`, le test client connecté est ignoré.
+Sans `VIBELY_E2E=1`, le test client connecté est ignoré.
 Après la recette, arrêter les terminaux 1 et 2 avec Ctrl+C.
 En cas d'interruption, garder les émulateurs actifs puis lancer `reset.py` pour nettoyer.
 

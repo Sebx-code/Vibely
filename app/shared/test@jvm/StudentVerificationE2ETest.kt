@@ -1,20 +1,20 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import java.util.Base64
 import kotlinx.coroutines.*
 import kotlin.test.*
-import org.example.tinder.api.StudentStatus
-import org.example.tinder.data.*
-import org.example.tinder.live.LiveState
-import org.example.tinder.ui.Destination
+import com.sebxcode.vibely.api.StudentStatus
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.LiveState
+import com.sebxcode.vibely.ui.Destination
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
 class StudentVerificationE2ETest {
     @Test fun mobileClientSubmitsThenParticipatesAfterConsoleApproval() = runBlocking {
         assumeTrue(System.getenv("STUDENT_REVIEW_E2E") == "1", "Requires local verification emulators and console")
         val localSupabase = System.getenv("VIBELY_STACK_E2E")=="1"
-        val api = if (localSupabase) TinderApi(ConnectionConfig("http://127.0.0.1:8082","",null,true))
-            else TinderApi(ConnectionConfig("http://127.0.0.1:18892", "demo-key", "http://127.0.0.1:19399"))
+        val api = if (localSupabase) VibelyApi(ConnectionConfig("http://127.0.0.1:8082","",null,true))
+            else VibelyApi(ConnectionConfig("http://127.0.0.1:18892", "demo-key", "http://127.0.0.1:19399"))
         try {
             val state = LiveState(api, this)
             state.login(System.getenv("REVIEW_TEST_EMAIL"), System.getenv("REVIEW_TEST_PASSWORD"), false)

@@ -1,12 +1,12 @@
-package org.example.tinder
+package com.sebxcode.vibely
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import org.example.tinder.api.*
-import org.example.tinder.data.*
-import org.example.tinder.live.*
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.*
 import kotlin.test.*
 
 class LiveStateTest {
@@ -18,7 +18,7 @@ class LiveStateTest {
             assertNull(request.headers[HttpHeaders.Authorization])
             respond("{}", headers = headers)
         })
-        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
+        val api = VibelyApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
         try {
             val state = LiveState(api, this)
             state.login("student@example.test", "fake-password", create = true)
@@ -33,14 +33,14 @@ class LiveStateTest {
     private val auth="""{"localId":"me","idToken":"t","refreshToken":"r","expiresIn":"3600"}"""
     private val headers=headersOf(HttpHeaders.ContentType,"application/json")
     @Test fun signOutClearsSessionAndReturnsToDiscoveryOnNextLogin() = runBlocking {
-        val api = TinderApi(ConnectionConfig("http://localhost:8082", "key"), HttpClient(MockEngine {
+        val api = VibelyApi(ConnectionConfig("http://localhost:8082", "key"), HttpClient(MockEngine {
             respond(auth, headers = headers)
         }))
         try {
             api.signIn("a@example.test", "password")
             val state = LiveState(api, this)
             state.authenticated = true
-            state.destination = org.example.tinder.ui.Destination.Messages
+            state.destination = com.sebxcode.vibely.ui.Destination.Messages
             state.drafts["previous"] = "Message privé"
             state.error = "Ancienne erreur"
             state.signOut()
@@ -48,13 +48,13 @@ class LiveStateTest {
             assertFalse(state.authenticated)
             assertTrue(state.drafts.isEmpty())
             assertNull(state.error)
-            assertEquals(org.example.tinder.ui.Destination.Feed, state.destination)
+            assertEquals(com.sebxcode.vibely.ui.Destination.Feed, state.destination)
         } finally { api.close() }
     }
     @Test fun discoveryFailureDoesNotPreventConversationLoad()=runBlocking {
         val paths=mutableListOf<String>()
         val profile=UserProfileResponse("me","M","1990-01-01","Homme","",null,null,emptyList(),18,99,50,true,false)
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","key"),HttpClient(MockEngine {request ->
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","key"),HttpClient(MockEngine {request ->
             paths+=request.url.encodedPath
             when(request.url.encodedPath) {
                 "/v1/accounts:signInWithPassword" -> respond(auth,headers=headers)
@@ -77,7 +77,7 @@ class LiveStateTest {
     }
     @Test fun readReceiptsOnlyForVisibleIncomingMessagesAndDeduplicated()=runBlocking {
         val paths=mutableListOf<String>()
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","key"),HttpClient(MockEngine {request ->
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","key"),HttpClient(MockEngine {request ->
             if(request.url.host=="identitytoolkit.googleapis.com") respond(auth,headers=headers)
             else {paths+=request.url.encodedPath;respond("{}",headers=headers)}
         }))

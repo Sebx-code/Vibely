@@ -1,13 +1,13 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.server.request.SwipeRequest
-import org.example.tinder.server.request.validate
-import org.example.tinder.server.security.authenticateFirebase
-import org.example.tinder.server.service.SwipeService
+import com.sebxcode.vibely.server.request.SwipeRequest
+import com.sebxcode.vibely.server.request.validate
+import com.sebxcode.vibely.server.security.authenticateFirebase
+import com.sebxcode.vibely.server.service.SwipeService
 
 fun Route.swipeRoutes(service: SwipeService) {
     post("/api/swipes") {

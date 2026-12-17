@@ -41,7 +41,7 @@ settings:
     serialization: enabled
 
   jvm:
-    mainClass: org.example.tinder.server.ApplicationKt
+    mainClass: com.sebxcode.vibely.server.ApplicationKt
 
 test-dependencies:
   - $ktor.server.testHost

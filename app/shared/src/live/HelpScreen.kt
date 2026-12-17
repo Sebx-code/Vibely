@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.example.tinder.api.*
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.ui.*
 
 @Composable
 fun HelpScreen(state: LiveState, dismiss: () -> Unit) {

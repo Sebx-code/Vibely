@@ -1,6 +1,6 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
-import org.example.tinder.server.models.SwipeDirection
+import com.sebxcode.vibely.server.models.SwipeDirection
 
 data class SwipeState(
     val accountsExist: Boolean,

@@ -1,11 +1,11 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import kotlin.test.*
-import org.example.tinder.live.*
+import com.sebxcode.vibely.live.*
 
 class PushRegistrationTest {
     private class Device : DeviceAlerts() {

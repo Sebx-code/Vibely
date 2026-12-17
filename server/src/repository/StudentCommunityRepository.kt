@@ -1,4 +1,4 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import com.google.cloud.firestore.Blob
 import com.google.cloud.firestore.DocumentSnapshot
@@ -7,8 +7,8 @@ import com.google.cloud.firestore.Transaction
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.api.*
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.config.FirebaseService
 
 class StudentCommunityRepository {
     private val db get() = FirebaseService.firestore

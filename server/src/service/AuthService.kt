@@ -1,7 +1,7 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.integration.IdentityVerifier
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.integration.IdentityVerifier
 
 class AuthService(private val identity: IdentityVerifier, private val deleting: suspend (String) -> Boolean) {
     suspend fun authenticate(token: String, deletion: Boolean): String {

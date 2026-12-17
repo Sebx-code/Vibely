@@ -1,4 +1,4 @@
-package org.example.tinder.ui
+package com.sebxcode.vibely.ui
 
 enum class Destination(val fr: String) {
     Feed("Accueil"), Discovery("Découverte"), Explore("Explorer"), Create("Créer"), Circles("Cercles"), Messages("Messages"), Profile("Profil")

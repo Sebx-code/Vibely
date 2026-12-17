@@ -1,4 +1,4 @@
-package org.example.tinder.server.models
+package com.sebxcode.vibely.server.models
 
 import com.google.cloud.Timestamp
 

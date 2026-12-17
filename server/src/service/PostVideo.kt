@@ -1,4 +1,4 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import java.nio.ByteBuffer
 

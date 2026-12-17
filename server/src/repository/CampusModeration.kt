@@ -1,8 +1,8 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import java.util.UUID
-import org.example.tinder.api.AccountSanction
-import org.example.tinder.api.ModerationReport
+import com.sebxcode.vibely.api.AccountSanction
+import com.sebxcode.vibely.api.ModerationReport
 
 internal fun CampusQueries.moderator() =
     value("select user_id from private.reviewers where user_id=? and can_moderate", uid) != null

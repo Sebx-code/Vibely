@@ -1,8 +1,8 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.SubscriptionResponse
-import org.example.tinder.server.repository.SubscriptionRepository
-import org.example.tinder.server.utils.TimestampUtil
+import com.sebxcode.vibely.server.dto.SubscriptionResponse
+import com.sebxcode.vibely.server.repository.SubscriptionRepository
+import com.sebxcode.vibely.server.utils.TimestampUtil
 
 class SubscriptionService(
     private val subscriptionRepo: SubscriptionRepository

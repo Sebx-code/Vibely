@@ -1,4 +1,4 @@
-package org.example.tinder.server.exception
+package com.sebxcode.vibely.server.exception
 
 open class BusinessException(val status: Int, val code: String, message: String) : RuntimeException(message)
 class ValidationException(message: String) : BusinessException(400, "bad_request", message)

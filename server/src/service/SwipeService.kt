@@ -1,13 +1,13 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.SwipeResponse
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.ForbiddenException
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.exception.ValidationException
-import org.example.tinder.server.models.SwipeDirection
-import org.example.tinder.server.repository.SwipeTransaction
-import org.example.tinder.server.request.SwipeRequest
+import com.sebxcode.vibely.server.dto.SwipeResponse
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.ForbiddenException
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.exception.ValidationException
+import com.sebxcode.vibely.server.models.SwipeDirection
+import com.sebxcode.vibely.server.repository.SwipeTransaction
+import com.sebxcode.vibely.server.request.SwipeRequest
 
 class SwipeService(private val transaction: SwipeTransaction) {
     suspend fun swipe(uid: String, request: SwipeRequest): SwipeResponse {

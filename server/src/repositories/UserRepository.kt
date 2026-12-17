@@ -1,11 +1,11 @@
-package org.example.tinder.server.repositories
+package com.sebxcode.vibely.server.repositories
 
 import com.google.cloud.Timestamp
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.server.config.FirebaseService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.models.User
-import org.example.tinder.server.models.UserPhoto
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.models.UserPhoto
 
 class UserRepository {
 

@@ -1,7 +1,7 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 import androidx.compose.runtime.*
-import org.example.tinder.api.UserProfileResponse
-import org.example.tinder.data.CityResult
+import com.sebxcode.vibely.api.UserProfileResponse
+import com.sebxcode.vibely.data.CityResult
 class ProfileDraft(me: UserProfileResponse?) {
     var name by mutableStateOf(me?.displayName.orEmpty())
     var birth by mutableStateOf(me?.birthDate.orEmpty())

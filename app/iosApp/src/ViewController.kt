@@ -1,11 +1,11 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.ComposeUIViewController
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.*
-import org.example.tinder.live.LocalDeviceAlerts
+import com.sebxcode.vibely.live.LocalDeviceAlerts
 
 private val alerts = IosAlerts()
 

@@ -1,4 +1,4 @@
-package org.example.tinder.server.integration
+package com.sebxcode.vibely.server.integration
 
 import java.net.URI
 import java.net.http.*
@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
-import org.example.tinder.server.dto.HelpSource
+import com.sebxcode.vibely.server.dto.HelpSource
 
 class OllamaClient(private val model: String) : AnswerGenerator {
     private val slots = Semaphore(2)

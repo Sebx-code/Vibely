@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 /** Public Firebase project identifier, not an Admin credential. Restrict it in Google Cloud. */
 object ClientDefaults {

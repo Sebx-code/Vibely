@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.http.*
 import io.ktor.server.request.*
@@ -6,10 +6,10 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
-import org.example.tinder.api.*
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.plugins.authenticateStudent
-import org.example.tinder.server.service.StudentCommunityService
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.plugins.authenticateStudent
+import com.sebxcode.vibely.server.service.StudentCommunityService
 
 fun Route.studentCommunityRoutes(service: StudentCommunityService = StudentCommunityService()) {
     suspend fun RoutingContext.reviewer(): String? {

@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -9,9 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.example.tinder.api.CircleDto
-import org.example.tinder.api.CircleMember
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.api.CircleDto
+import com.sebxcode.vibely.api.CircleMember
+import com.sebxcode.vibely.ui.*
 
 internal enum class CircleAction(val fr: String, val en: String, val destructive: Boolean = false) {
     DECLINE("Refuser l’invitation", "Decline invitation", true),

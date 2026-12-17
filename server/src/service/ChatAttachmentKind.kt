@@ -1,8 +1,8 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.api.VOICE_MAX_UPLOAD_BYTES
-import org.example.tinder.api.VoiceWav
-import org.example.tinder.server.exception.ValidationException
+import com.sebxcode.vibely.api.VOICE_MAX_UPLOAD_BYTES
+import com.sebxcode.vibely.api.VoiceWav
+import com.sebxcode.vibely.server.exception.ValidationException
 
 internal enum class ChatAttachmentKind(val path: String, val label: String, val mime: String, val inputLimit: Int) {
     IMAGE("image", "Photo", "image/jpeg", 5 * 1024 * 1024),

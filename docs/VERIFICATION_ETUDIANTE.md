@@ -60,7 +60,7 @@ firebase emulators:start --only auth,firestore --config firebase.json --project 
 ```
 
 ```sh
-FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19399 FIRESTORE_EMULATOR_HOST=127.0.0.1:18885 GCLOUD_PROJECT=demo-student-review TINDER_PORT=18892 STUDENT_REVIEWER_UIDS=review-test-admin ./kotlin run -m server
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19399 FIRESTORE_EMULATOR_HOST=127.0.0.1:18885 GCLOUD_PROJECT=demo-student-review VIBELY_PORT=18892 STUDENT_REVIEWER_UIDS=review-test-admin ./kotlin run -m server
 ```
 
 ```sh

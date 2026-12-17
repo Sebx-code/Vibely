@@ -1,4 +1,4 @@
-package org.example.tinder.server.controller
+package com.sebxcode.vibely.server.controller
 
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -12,15 +12,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
-import org.example.tinder.api.ActivityNotice
-import org.example.tinder.api.CircleDto
-import org.example.tinder.api.CommunityPost
-import org.example.tinder.api.MessageResponse
-import org.example.tinder.server.repository.CampusDatabase
-import org.example.tinder.server.service.ActivityPush
-import org.example.tinder.server.service.PushResult
-import org.example.tinder.server.integration.supabase.CampusGateway
-import org.example.tinder.server.campusModule
+import com.sebxcode.vibely.api.ActivityNotice
+import com.sebxcode.vibely.api.CircleDto
+import com.sebxcode.vibely.api.CommunityPost
+import com.sebxcode.vibely.api.MessageResponse
+import com.sebxcode.vibely.server.repository.CampusDatabase
+import com.sebxcode.vibely.server.service.ActivityPush
+import com.sebxcode.vibely.server.service.PushResult
+import com.sebxcode.vibely.server.integration.supabase.CampusGateway
+import com.sebxcode.vibely.server.campusModule
 
 /** End-to-end checks against an isolated PostgreSQL database started by tests/vibely/ktor.sh. */
 class CampusIntegrationTest {
@@ -439,7 +439,7 @@ class CampusIntegrationTest {
                 assertNull(tagged.quote)
                 val alerts = Json.decodeFromString<List<ActivityNotice>>(request(HttpMethod.Get,"/api/notifications").bodyAsText())
                 assertEquals(setOf("REPLY","MENTION"),alerts.filter { it.targetId==textPost.id }.map { it.kind }.toSet())
-                val albumBytes = org.example.tinder.api.packAlbum(org.example.tinder.api.NewPost("", true),
+                val albumBytes = com.sebxcode.vibely.api.packAlbum(com.sebxcode.vibely.api.NewPost("", true),
                     listOf(jpeg,jpeg),listOf("Couverture","Détail"))
                 val albumRoute = "/api/feed/album"
                 assertEquals(HttpStatusCode.Forbidden,request(HttpMethod.Post,albumRoute,reader,albumBytes).status)

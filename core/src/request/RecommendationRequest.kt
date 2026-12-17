@@ -1,4 +1,4 @@
-package org.example.tinder.server.request
+package com.sebxcode.vibely.server.request
 
 import kotlinx.serialization.Serializable
 

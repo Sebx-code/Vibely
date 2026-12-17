@@ -10,4 +10,4 @@ dependencies:
 settings:
   compose: enabled
   jvm:
-    mainClass: org.example.tinder.MainKt
+    mainClass: com.sebxcode.vibely.MainKt

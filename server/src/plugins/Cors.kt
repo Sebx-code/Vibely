@@ -1,4 +1,4 @@
-package org.example.tinder.server.plugins
+package com.sebxcode.vibely.server.plugins
 
 import io.ktor.http.*
 import io.ktor.server.application.*

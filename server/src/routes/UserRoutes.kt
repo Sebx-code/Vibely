@@ -1,4 +1,4 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.http.*
 import io.ktor.server.request.*
@@ -6,17 +6,17 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
-import org.example.tinder.api.*
-import org.example.tinder.server.models.User
-import org.example.tinder.server.models.UserPhoto
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.plugins.authenticateStudent
-import org.example.tinder.server.repositories.UserRepository
-import org.example.tinder.server.repositories.AccountDeletion
-import org.example.tinder.server.repositories.BlockRepository
-import org.example.tinder.server.utils.canViewProfile
-import org.example.tinder.server.utils.AgeUtil
-import org.example.tinder.server.utils.PhotoStorage
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.models.UserPhoto
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.plugins.authenticateStudent
+import com.sebxcode.vibely.server.repositories.UserRepository
+import com.sebxcode.vibely.server.repositories.AccountDeletion
+import com.sebxcode.vibely.server.repositories.BlockRepository
+import com.sebxcode.vibely.server.utils.canViewProfile
+import com.sebxcode.vibely.server.utils.AgeUtil
+import com.sebxcode.vibely.server.utils.PhotoStorage
 
 fun Route.userRoutes() {
     val userRepo = UserRepository()
@@ -286,7 +286,7 @@ fun Route.userRoutes() {
             ?: throw IllegalArgumentException("Missing photoId")
         require(PhotoStorage.isSafeId(photoId)) { "Invalid photoId" }
         val photo=userRepo.getPhoto(photoId) ?: throw NoSuchElementException("Photo not found")
-        if (uid != photo.userId && !org.example.tinder.server.service.StudentCommunityService().approved(uid)) {
+        if (uid != photo.userId && !com.sebxcode.vibely.server.service.StudentCommunityService().approved(uid)) {
             throw SecurityException("Vérifiez votre statut étudiant.")
         }
         val owner=userRepo.getUser(photo.userId) ?: throw NoSuchElementException("Photo not found")

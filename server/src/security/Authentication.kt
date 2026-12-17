@@ -1,12 +1,12 @@
-package org.example.tinder.server.security
+package com.sebxcode.vibely.server.security
 
 import io.ktor.server.application.*
 import io.ktor.server.routing.RoutingContext
 import io.ktor.util.AttributeKey
-import org.example.tinder.server.exception.UnauthorizedException
-import org.example.tinder.server.service.AuthService
+import com.sebxcode.vibely.server.exception.UnauthorizedException
+import com.sebxcode.vibely.server.service.AuthService
 
-internal val authKey = AttributeKey<AuthService>("tinder-auth")
+internal val authKey = AttributeKey<AuthService>("vibely-auth")
 
 internal suspend fun RoutingContext.authenticateFirebase(deletion: Boolean = false): String {
     val header = call.request.headers["Authorization"].orEmpty()

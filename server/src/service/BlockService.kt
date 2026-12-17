@@ -1,13 +1,13 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.ApiSuccess
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.models.Block
-import org.example.tinder.server.models.MatchStatus
-import org.example.tinder.server.models.User
-import org.example.tinder.server.repository.BlockRepository
-import org.example.tinder.server.request.BlockRequest
+import com.sebxcode.vibely.server.dto.ApiSuccess
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.models.Block
+import com.sebxcode.vibely.server.models.MatchStatus
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.repository.BlockRepository
+import com.sebxcode.vibely.server.request.BlockRequest
 
 class BlockService(
     private val blockRepo: BlockRepository

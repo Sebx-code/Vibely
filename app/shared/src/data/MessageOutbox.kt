@@ -1,9 +1,9 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.example.tinder.api.SendMessageRequest
+import com.sebxcode.vibely.api.SendMessageRequest
 
 internal const val OUTBOX_KEY = "vibely.messages.v1"
 

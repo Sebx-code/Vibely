@@ -1,6 +1,6 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import androidx.compose.runtime.Composable
 import kotlinx.cinterop.*

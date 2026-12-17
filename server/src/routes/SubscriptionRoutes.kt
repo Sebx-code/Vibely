@@ -1,11 +1,11 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.api.*
-import org.example.tinder.server.plugins.authenticateFirebase
-import org.example.tinder.server.repositories.SubscriptionRepository
-import org.example.tinder.server.utils.TimestampUtil
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.server.plugins.authenticateFirebase
+import com.sebxcode.vibely.server.repositories.SubscriptionRepository
+import com.sebxcode.vibely.server.utils.TimestampUtil
 
 fun Route.subscriptionRoutes() {
     val subscriptionRepo = SubscriptionRepository()

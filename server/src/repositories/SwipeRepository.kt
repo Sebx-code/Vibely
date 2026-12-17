@@ -1,10 +1,10 @@
-package org.example.tinder.server.repositories
+package com.sebxcode.vibely.server.repositories
 
-import org.example.tinder.server.config.FirebaseService
+import com.sebxcode.vibely.server.config.FirebaseService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.example.tinder.server.models.Swipe
-import org.example.tinder.server.models.SwipeDirection
+import com.sebxcode.vibely.server.models.Swipe
+import com.sebxcode.vibely.server.models.SwipeDirection
 
 class SwipeRepository {
 

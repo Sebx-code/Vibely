@@ -1,15 +1,15 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
-import org.example.tinder.SessionFixtures.api
-import org.example.tinder.SessionFixtures.headers
-import org.example.tinder.SessionFixtures.session
+import com.sebxcode.vibely.SessionFixtures.api
+import com.sebxcode.vibely.SessionFixtures.headers
+import com.sebxcode.vibely.SessionFixtures.session
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlin.test.*
-import org.example.tinder.data.*
-import org.example.tinder.live.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.*
 
 internal class TestVault : DeviceVault {
     val values = mutableMapOf<String,String>()
@@ -21,7 +21,7 @@ internal class TestVault : DeviceVault {
 
 internal object SessionFixtures {
     val headers = headersOf(HttpHeaders.ContentType,"application/json")
-    fun api(vault: DeviceVault, handler: MockRequestHandler): TinderApi {
+    fun api(vault: DeviceVault, handler: MockRequestHandler): VibelyApi {
         val engine = MockEngine { req ->
             when (req.url.encodedPath) {
                 "/api/mobile-config" -> respond("""{"publishableKey":"local-public-key"}""",headers=headers)
@@ -29,7 +29,7 @@ internal object SessionFixtures {
                 else -> handler(req)
             }
         }
-        return TinderApi(ConnectionConfig("http://127.0.0.1:8082","",useVibely=true),HttpClient(engine) { install(io.ktor.client.plugins.HttpTimeout) },vault)
+        return VibelyApi(ConnectionConfig("http://127.0.0.1:8082","",useVibely=true),HttpClient(engine) { install(io.ktor.client.plugins.HttpTimeout) },vault)
     }
     // Realtime decodes the expiry even with a mock HTTP engine. No real signature or account.
     private fun encode(text: String) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(text.toByteArray())

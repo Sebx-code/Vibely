@@ -1,13 +1,13 @@
-package org.example.tinder.server.routes
+package com.sebxcode.vibely.server.routes
 
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import org.example.tinder.api.SwipeRequest
-import org.example.tinder.server.models.SwipeDirection
-import org.example.tinder.server.plugins.authenticateStudent
-import org.example.tinder.server.repositories.InteractionRepository
+import com.sebxcode.vibely.api.SwipeRequest
+import com.sebxcode.vibely.server.models.SwipeDirection
+import com.sebxcode.vibely.server.plugins.authenticateStudent
+import com.sebxcode.vibely.server.repositories.InteractionRepository
 
 fun Route.swipeRoutes() {
     val repository = InteractionRepository()

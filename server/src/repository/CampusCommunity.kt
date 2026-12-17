@@ -1,9 +1,9 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import java.util.UUID
 import java.sql.ResultSet
 import kotlinx.serialization.json.*
-import org.example.tinder.api.*
+import com.sebxcode.vibely.api.*
 
 internal fun CampusQueries.feed(
     circle: UUID?, before: UUID?, single: UUID? = null, includeSaved: Boolean = true, savedOnly: Boolean = false

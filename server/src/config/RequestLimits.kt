@@ -1,7 +1,7 @@
-package org.example.tinder.server.config
+package com.sebxcode.vibely.server.config
 
 import io.ktor.server.application.*
-import org.example.tinder.server.exception.TooManyRequestsException
+import com.sebxcode.vibely.server.exception.TooManyRequestsException
 
 /** One bounded, process-local window. Uses the socket peer, never a forwarded header. */
 internal class RequestWindow(private val limit: Int, private val now: () -> Long = System::nanoTime) {

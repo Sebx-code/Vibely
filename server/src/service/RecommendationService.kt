@@ -1,14 +1,14 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.HelpResponse
-import org.example.tinder.server.dto.HelpSource
-import org.example.tinder.server.dto.RecommendationResponse
+import com.sebxcode.vibely.server.dto.HelpResponse
+import com.sebxcode.vibely.server.dto.HelpSource
+import com.sebxcode.vibely.server.dto.RecommendationResponse
 
 
 import kotlinx.coroutines.CancellationException
-import org.example.tinder.server.dto.DiscoveryProfile
-import org.example.tinder.server.integration.AnswerGenerator
-import org.example.tinder.server.request.RecommendationRequest
+import com.sebxcode.vibely.server.dto.DiscoveryProfile
+import com.sebxcode.vibely.server.integration.AnswerGenerator
+import com.sebxcode.vibely.server.request.RecommendationRequest
 
 fun interface ProfileRanker {
     suspend fun rank(question: String, candidates: List<DiscoveryProfile>): List<String>

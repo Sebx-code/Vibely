@@ -1,8 +1,8 @@
-package org.example.tinder.server.repository
+package com.sebxcode.vibely.server.repository
 
 import java.util.UUID
-import org.example.tinder.api.CircleMember
-import org.example.tinder.api.CircleDto
+import com.sebxcode.vibely.api.CircleMember
+import com.sebxcode.vibely.api.CircleDto
 
 // Serialize membership changes for one circle, including the two writes needed to transfer ownership.
 internal fun CampusQueries.lockCircle(id: UUID) =

@@ -1,14 +1,14 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlin.test.*
 import kotlinx.coroutines.runBlocking
-import org.example.tinder.server.exception.ConflictException
-import org.example.tinder.server.exception.ForbiddenException
-import org.example.tinder.server.exception.ValidationException
-import org.example.tinder.server.repository.RecordedSwipe
-import org.example.tinder.server.repository.SwipeState
-import org.example.tinder.server.repository.SwipeTransaction
-import org.example.tinder.server.request.SwipeRequest
+import com.sebxcode.vibely.server.exception.ConflictException
+import com.sebxcode.vibely.server.exception.ForbiddenException
+import com.sebxcode.vibely.server.exception.ValidationException
+import com.sebxcode.vibely.server.repository.RecordedSwipe
+import com.sebxcode.vibely.server.repository.SwipeState
+import com.sebxcode.vibely.server.repository.SwipeTransaction
+import com.sebxcode.vibely.server.request.SwipeRequest
 
 class SwipeServiceTest {
     private val available = SwipeState(true,true,false,null,"LIKE",null)

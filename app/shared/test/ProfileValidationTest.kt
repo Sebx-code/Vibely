@@ -1,6 +1,6 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.ui.*
 import kotlin.test.*
 
 class ProfileValidationTest {

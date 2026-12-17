@@ -59,13 +59,13 @@ pixel reverse tcp:54321 tcp:54321
 pixel install -r "$apk"
 pixel shell input keyevent KEYCODE_WAKEUP
 pixel shell wm dismiss-keyguard
-pixel shell am start -W -n org.example.tinder/.MainActivity
+pixel shell am start -W -n com.sebxcode.vibely/.MainActivity
 for attempt in {1..10}; do
     sleep 2
-    if pixel shell dumpsys window | grep -E 'mCurrentFocus=.*org\.example\.tinder/.*MainActivity' >/dev/null; then
+    if pixel shell dumpsys window | grep -E 'mCurrentFocus=.*org\.example\.vibely/.*MainActivity' >/dev/null; then
         echo "Vibely est ouverte sur $avd ($serial)."
         exit 0
     fi
 done
-echo "Vibely n’a pas pris le premier plan. Consulte adb -s $serial shell dumpsys activity exit-info org.example.tinder" >&2
+echo "Vibely n’a pas pris le premier plan. Consulte adb -s $serial shell dumpsys activity exit-info com.sebxcode.vibely" >&2
 exit 1

@@ -1,4 +1,4 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -18,9 +18,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
-import org.example.tinder.api.VOICE_MAX_PCM_BYTES
-import org.example.tinder.api.VOICE_SAMPLE_RATE
-import org.example.tinder.api.VoiceWav
+import com.sebxcode.vibely.api.VOICE_MAX_PCM_BYTES
+import com.sebxcode.vibely.api.VOICE_SAMPLE_RATE
+import com.sebxcode.vibely.api.VoiceWav
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable

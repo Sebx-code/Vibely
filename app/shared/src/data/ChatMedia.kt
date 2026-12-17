@@ -1,6 +1,6 @@
-package org.example.tinder.data
+package com.sebxcode.vibely.data
 
-import org.example.tinder.api.VOICE_MAX_UPLOAD_BYTES
+import com.sebxcode.vibely.api.VOICE_MAX_UPLOAD_BYTES
 import kotlin.random.Random
 import kotlin.time.Clock
 

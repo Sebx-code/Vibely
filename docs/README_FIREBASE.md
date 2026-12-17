@@ -1,4 +1,4 @@
-# Tinder
+# Vibely
 
 L’application étudiante cible Android et iOS avec Kotlin Multiplatform et Compose. La console de vérification est une application Next.js dans `admin/`. Les deux utilisent le serveur Ktor et Firebase. Les anciens clients web et bureau ne figurent plus dans les modules distribués.
 
@@ -39,7 +39,7 @@ Start the backend using your existing Application Default Credentials configurat
 Android emulator defaults to `http://10.0.2.2:8082`, and iOS simulator to `http://localhost:8082`.
 For a physical device, set the reachable HTTPS backend address in the target’s
 `app/shared/src@<platform>/data/ApiConfig.kt` before building.
-The JVM default can be overridden with `TINDER_API_URL`.
+The JVM default can be overridden with `VIBELY_API_URL`.
 
 Implemented live flows:
 
@@ -83,13 +83,13 @@ Android/iOS permit local development HTTP; remote API URLs require HTTPS.
 - Existing HTTPS photo URLs render with a bounded download and retry. Raw Storage object
   paths show a placeholder until a media URL resolver/upload service is configured. Received-likes listing, Rewind and Boost are not exposed
   as live actions.
-- The iOS simulator arm64 build produces Tinder.app. Xcode warns that a bundled ICU object targets iOS 18.5 while the project targets 18.0. The student verification flow has not been exercised on a physical iPhone.
+- The iOS simulator arm64 build produces Vibely.app. Xcode warns that a bundled ICU object targets iOS 18.5 while the project targets 18.0. The student verification flow has not been exercised on a physical iPhone.
 
 ### Tests
 
 ```sh
 ./kotlin test -m server -p jvm
-./kotlin test -m shared -p jvm --include-classes org.example.tinder.TinderApiTest --include-classes org.example.tinder.ProfileValidationTest --include-classes org.example.tinder.LiveStateTest
+./kotlin test -m shared -p jvm --include-classes com.sebxcode.vibely.VibelyApiTest --include-classes com.sebxcode.vibely.ProfileValidationTest --include-classes com.sebxcode.vibely.LiveStateTest
 ```
 
 These checks use Ktor test hosts and a mocked HTTP engine, without writing to the live

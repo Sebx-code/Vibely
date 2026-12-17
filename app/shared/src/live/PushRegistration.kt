@@ -1,4 +1,4 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
@@ -6,12 +6,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.example.tinder.data.TinderApi
+import com.sebxcode.vibely.data.VibelyApi
 
 private const val OWNER = "vibely.push.owner"
 private const val TOKEN = "vibely.push.token"
 
-internal class PushRegistration(private val api: TinderApi) {
+internal class PushRegistration(private val api: VibelyApi) {
     private val lock = Mutex()
     private val vault get() = checkNotNull(api.vault)
     var requested by mutableStateOf(false)

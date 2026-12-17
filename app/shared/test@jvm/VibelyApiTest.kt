@@ -1,17 +1,17 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
-import org.example.tinder.api.*
-import org.example.tinder.data.*
-import org.example.tinder.live.CircleAction
-import org.example.tinder.live.circleActions
+import com.sebxcode.vibely.api.*
+import com.sebxcode.vibely.data.*
+import com.sebxcode.vibely.live.CircleAction
+import com.sebxcode.vibely.live.circleActions
 import kotlin.test.*
 
-class TinderApiTest {
+class VibelyApiTest {
     private val auth="""{"localId":"user-a","idToken":"token-1","refreshToken":"refresh-1","expiresIn":"3600"}"""
     private fun jsonHeaders()=headersOf(HttpHeaders.ContentType,"application/json")
     @Test fun circleActionsRespectRoleAndIdentity() {
@@ -31,7 +31,7 @@ class TinderApiTest {
 
     @Test fun circleMembershipRequestsUseDistinctAuthenticatedRoutes() = runBlocking {
         val calls = mutableListOf<String>()
-        val api = TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(MockEngine { req ->
+        val api = VibelyApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(MockEngine { req ->
             if (req.url.host == "identitytoolkit.googleapis.com") respond(auth,headers=jsonHeaders())
             else {
                 assertEquals("Bearer token-1",req.headers[HttpHeaders.Authorization])
@@ -70,7 +70,7 @@ class TinderApiTest {
                 else -> error("Unexpected port")
             }
         })
-        val api = TinderApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
+        val api = VibelyApi(ConnectionConfig("http://127.0.0.1:8082", "", useVibely = true), http)
         try {
             assertFailsWith<ApiFailure> { api.signIn("student@example.test", "fake-password", create = true) }
             assertEquals(listOf("8082/api/mobile-config", "54321/auth/v1/signup"), requests)
@@ -96,7 +96,7 @@ class TinderApiTest {
                 }
             }
         }
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
         try {
             api.signIn("a@example.test","fake-password")
             val page=api.discovery("cursor-1","Café")
@@ -117,14 +117,14 @@ class TinderApiTest {
                 assertEquals("Bearer token-2",request.headers[HttpHeaders.Authorization]);respond("[]",headers=jsonHeaders())
             }}
         }}
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
         try {api.signIn("a@example.test","fake-password");assertTrue(api.conversations().isEmpty());assertEquals(1,refreshCalls);assertEquals(2,backendCalls)} finally {api.close()}
     }
     @Test fun invalidCredentialsGiveAnActionableMessage() = runBlocking {
         val engine = MockEngine {
             respond("""{"error":{"message":"INVALID_LOGIN_CREDENTIALS"}}""", HttpStatusCode.BadRequest, headers=jsonHeaders())
         }
-        val api = TinderApi(ConnectionConfig("http://localhost:8082", "public-key"), HttpClient(engine))
+        val api = VibelyApi(ConnectionConfig("http://localhost:8082", "public-key"), HttpClient(engine))
         try {
             val error = assertFailsWith<ApiFailure> { api.signIn("a@example.test", "wrong-password") }
             assertEquals("L’adresse e-mail ou le mot de passe est incorrect.", error.message)
@@ -136,7 +136,7 @@ class TinderApiTest {
             bodies+=request.body.toByteArray().decodeToString()
             respond("""{"error":"unavailable","message":"Try again"}""",HttpStatusCode.ServiceUnavailable,headers=jsonHeaders())
         }}
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
         try {
             api.signIn("a@example.test","fake-password")
             val message=SendMessageRequest("Hello","stable-id")
@@ -159,7 +159,7 @@ class TinderApiTest {
                 respond("""{"results":[{"name":"Douala","latitude":4.05,"longitude":9.7,"country":"Cameroun","admin1":"Littoral"}]}""",headers=jsonHeaders())
             }
         }
-        val api=TinderApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
+        val api=VibelyApi(ConnectionConfig("http://localhost:8082","public-key"),HttpClient(engine))
         try {
             api.signIn("a@example.test","fake-password")
             val city=api.searchCities(" Douala ").single()
@@ -199,7 +199,7 @@ class TinderApiTest {
                 else -> error("Unexpected path ${request.url.encodedPath}")
             }
         }
-        val api = TinderApi(ConnectionConfig("http://localhost:8082", "public-key"), HttpClient(engine))
+        val api = VibelyApi(ConnectionConfig("http://localhost:8082", "public-key"), HttpClient(engine))
         try {
             api.signIn("a@example.test", "fake-password")
             val uploaded = api.uploadPhoto(samplePng, "image/png", 1, true)

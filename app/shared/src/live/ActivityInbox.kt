@@ -1,10 +1,10 @@
-package org.example.tinder.live
+package com.sebxcode.vibely.live
 
 import androidx.compose.runtime.*
 import kotlinx.coroutines.CancellationException
-import org.example.tinder.api.ActivityNotice
-import org.example.tinder.data.ApiFailure
-import org.example.tinder.data.TinderApi
+import com.sebxcode.vibely.api.ActivityNotice
+import com.sebxcode.vibely.data.ApiFailure
+import com.sebxcode.vibely.data.VibelyApi
 
 /** Preferences stay on this installation, scoped to the signed-in member. */
 abstract class DeviceAlerts {
@@ -20,7 +20,7 @@ abstract class DeviceAlerts {
 
 val LocalDeviceAlerts = staticCompositionLocalOf<DeviceAlerts?> { null }
 
-internal class ActivityInbox(private val api: TinderApi) {
+internal class ActivityInbox(private val api: VibelyApi) {
     var items by mutableStateOf<List<ActivityNotice>>(emptyList())
         private set
     var loading by mutableStateOf(false)

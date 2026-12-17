@@ -34,7 +34,7 @@ settings:
   compose:
     enabled: true
     resources:
-      packageName: org.example.tinder.resources
+      packageName: com.sebxcode.vibely.resources
       # Generate public accessors so other modules (and previews) can use Res.*
       exposedAccessors: true
 

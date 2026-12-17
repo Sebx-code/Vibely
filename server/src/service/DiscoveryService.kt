@@ -1,17 +1,17 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlin.math.ceil
-import org.example.tinder.server.dto.DiscoveryProfile
-import org.example.tinder.server.dto.DiscoveryResponse
-import org.example.tinder.server.exception.ResourceNotFoundException
-import org.example.tinder.server.mapper.toPublic
-import org.example.tinder.server.models.User
-import org.example.tinder.server.repository.BlockRepository
-import org.example.tinder.server.repository.MatchRepository
-import org.example.tinder.server.repository.SwipeRepository
-import org.example.tinder.server.repository.UserRepository
-import org.example.tinder.server.utils.AgeUtil
-import org.example.tinder.server.utils.GeoUtil
+import com.sebxcode.vibely.server.dto.DiscoveryProfile
+import com.sebxcode.vibely.server.dto.DiscoveryResponse
+import com.sebxcode.vibely.server.exception.ResourceNotFoundException
+import com.sebxcode.vibely.server.mapper.toPublic
+import com.sebxcode.vibely.server.models.User
+import com.sebxcode.vibely.server.repository.BlockRepository
+import com.sebxcode.vibely.server.repository.MatchRepository
+import com.sebxcode.vibely.server.repository.SwipeRepository
+import com.sebxcode.vibely.server.repository.UserRepository
+import com.sebxcode.vibely.server.utils.AgeUtil
+import com.sebxcode.vibely.server.utils.GeoUtil
 
 class DiscoveryService(
     private val users: UserRepository,

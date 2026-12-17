@@ -1,13 +1,13 @@
-package org.example.tinder
+package com.sebxcode.vibely
 
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import org.example.tinder.live.postTime
-import org.example.tinder.live.formatMessageTime
-import org.example.tinder.live.sharedPostId
-import org.example.tinder.live.sharedPostReference
-import org.example.tinder.ui.*
+import com.sebxcode.vibely.live.postTime
+import com.sebxcode.vibely.live.formatMessageTime
+import com.sebxcode.vibely.live.sharedPostId
+import com.sebxcode.vibely.live.sharedPostReference
+import com.sebxcode.vibely.ui.*
 import kotlin.test.*
 
 class VibelyDesignTest {

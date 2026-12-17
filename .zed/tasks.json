@@ -1,11 +1,8 @@
 [
     {
-        "label": "Tinder : Run Backend",
-        "command": "./kotlin run -m server",
+        "label": "Vibely : Run Backend",
+        "command": "SUPABASE_CLI=\"$HOME/.local/vibely-tools/node_modules/.bin/supabase\" python3 scripts/vibely.py server",
         "cwd": "$ZED_WORKTREE_ROOT",
-        "env": {
-            "GOOGLE_APPLICATION_CREDENTIALS": "/Users/seb/.config/firebase/tinder/service-account.json"
-        },
         "use_new_terminal": true,
         "allow_concurrent_runs": false,
         "reveal": "always"

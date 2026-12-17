@@ -1,7 +1,7 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.HelpResponse
-import org.example.tinder.server.dto.HelpSource
+import com.sebxcode.vibely.server.dto.HelpResponse
+import com.sebxcode.vibely.server.dto.HelpSource
 
 
 import java.text.Normalizer

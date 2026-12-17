@@ -1,4 +1,4 @@
-package org.example.tinder.ui
+package com.sebxcode.vibely.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -125,7 +125,7 @@ import androidx.compose.ui.unit.*
 }
 @Composable fun Brand(onDark: Boolean = false) {
     Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Glyph("brand", TinderColors.Primary, Modifier.size(30.dp))
+        Glyph("brand", VibelyColors.Primary, Modifier.size(30.dp))
         Text(
             "vibely",
             style=MaterialTheme.typography.headlineMedium,

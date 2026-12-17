@@ -1,4 +1,4 @@
-package org.example.tinder.server.integration.supabase
+package com.sebxcode.vibely.server.integration.supabase
 
 import java.net.URI
 import java.net.http.HttpClient
@@ -11,7 +11,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
-import org.example.tinder.server.exception.*
+import com.sebxcode.vibely.server.exception.*
 
 interface CampusGateway {
     val publishableKey: String

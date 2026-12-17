@@ -1,4 +1,4 @@
-package org.example.tinder.api
+package com.sebxcode.vibely.api
 
 import kotlinx.serialization.Serializable
 

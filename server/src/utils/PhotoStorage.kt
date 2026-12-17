@@ -1,4 +1,4 @@
-package org.example.tinder.server.utils
+package com.sebxcode.vibely.server.utils
 
 import io.ktor.http.*
 import java.nio.file.Files

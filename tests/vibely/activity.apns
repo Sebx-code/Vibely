@@ -1,5 +1,5 @@
 {
-  "Simulator Target Bundle": "org.example.tinder",
+  "Simulator Target Bundle": "com.sebxcode.vibely",
   "aps": {
     "alert": {
       "title": "Vibely",

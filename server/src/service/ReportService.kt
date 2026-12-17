@@ -1,9 +1,9 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
-import org.example.tinder.server.dto.ApiSuccess
-import org.example.tinder.server.models.Report
-import org.example.tinder.server.repository.ReportRepository
-import org.example.tinder.server.request.ReportRequest
+import com.sebxcode.vibely.server.dto.ApiSuccess
+import com.sebxcode.vibely.server.models.Report
+import com.sebxcode.vibely.server.repository.ReportRepository
+import com.sebxcode.vibely.server.request.ReportRequest
 
 class ReportService(
     private val reportRepo: ReportRepository

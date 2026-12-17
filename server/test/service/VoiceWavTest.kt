@@ -1,9 +1,9 @@
-package org.example.tinder.server.service
+package com.sebxcode.vibely.server.service
 
 import kotlin.test.*
-import org.example.tinder.api.VOICE_MAX_PCM_BYTES
-import org.example.tinder.api.VOICE_SAMPLE_RATE
-import org.example.tinder.api.VoiceWav
+import com.sebxcode.vibely.api.VOICE_MAX_PCM_BYTES
+import com.sebxcode.vibely.api.VOICE_SAMPLE_RATE
+import com.sebxcode.vibely.api.VoiceWav
 
 class VoiceWavTest {
     @Test fun normalizesUnknownChunksAndKeepsTheOriginalSamples() {
