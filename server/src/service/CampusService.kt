@@ -256,7 +256,24 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         require(body.messageType=="TEXT" && body.content.trim().length in 1..2000)
         val key = body.clientMessageId ?: UUID.randomUUID().toString()
         require(key.length in 1..100)
-        send(id,body.content.trim(),key).also { if(it.content!=body.content.trim()) conflict() }
+        send(id,body.content.trim(),key).also { if(it.messageType!="TEXT" || it.content!=body.content.trim()) conflict() }
+    }
+    suspend fun sendAttachment(actor: UUID, chat: UUID, key: String, kind: ChatAttachmentKind, input: ByteArray): MessageResponse {
+        require(key.length in 1..100)
+        participant(actor) { requireChat(chat) }
+        val payload = withContext(Dispatchers.Default) { kind.prepare(input) }
+        return participant(actor) {
+            requireChat(chat)
+            val sent = saveAttachment(chat, key, kind.name, kind.label, payload)
+            if (sent.messageType != kind.name ||
+                attachment(chat, UUID.fromString(sent.id))?.second?.contentEquals(payload) != true) conflict()
+            sent
+        }
+    }
+
+    suspend fun chatAttachment(actor: UUID, chat: UUID, message: UUID) = participant(actor) {
+        requireChat(chat)
+        attachment(chat, message) ?: absent()
     }
     suspend fun read(actor: UUID,id: UUID,message: UUID) = participant(actor) { requireChat(id); if(read(id,message)!=1) absent() }
     suspend fun setPush(actor: UUID, request: PushRegistration) {

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class SendMessageRequest(
     val content: String,
     val clientMessageId: String? = null,
-    val messageType: String = "TEXT"  // "TEXT" or "IMAGE"
+    val messageType: String = "TEXT"
 )
 
 @Serializable
@@ -26,7 +26,8 @@ data class ConversationResponse(
     val matchId: String,
     val otherUser: ConversationUserSummary,
     val lastMessage: String?,
-    val lastMessageAt: String?
+    val lastMessageAt: String?,
+    val lastMessageType: String? = null
 )
 
 @Serializable

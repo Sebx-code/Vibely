@@ -329,6 +329,22 @@ class LiveState(
         if (!retry) outbox.enqueue(uid,conversationId,request)
         deliver(conversationId,request)
     }
+    internal fun sendChatAttachment(chat: String, attachment: ChatAttachment, onSent: () -> Unit) = action {
+        if (!api.isVibely || !canParticipate || selected?.id != chat || sendingChat != null) return@action
+        val owner = api.session?.uid ?: return@action
+        val version = revision
+        sendingChat = chat
+        try {
+            val response = api.sendChatAttachment(chat, attachment)
+            if (revision == version && api.session?.uid == owner) {
+                recordMessage(chat, response)
+                onSent()
+            }
+        } finally {
+            sendingChat = null
+        }
+    }
+
     fun cancelPending(chat: String) = action {
         if (sendingChat != null) return@action
         val pending = failed[chat] ?: return@action
@@ -384,7 +400,7 @@ class LiveState(
 
     private fun recordMessage(conversationId: String, response: MessageResponse) {
         messages[conversationId]=(listOf(response)+messages[conversationId].orEmpty()).distinctBy {it.id}
-        conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt) else it}
+        conversations=conversations.map {if(it.id==conversationId) it.copy(lastMessage=response.content,lastMessageAt=response.sentAt,lastMessageType=response.messageType) else it}
     }
     fun signOut() {
         restoring = false

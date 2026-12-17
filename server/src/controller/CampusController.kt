@@ -164,6 +164,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         get("/conversations") { call.respond(service.chats(call.actor())) }
         get("/conversations/{id}/messages") { call.respond(service.messages(call.actor(),call.id())) }
         post("/conversations/{id}/messages") { call.respond(HttpStatusCode.Created,service.send(call.actor(),call.id(),call.receive())) }
+        chatAttachmentRoutes(service) { actor() }
         put("/conversations/{id}/messages/{mid}/read") { service.read(call.actor(),call.id(),call.id("mid")); call.done() }
         post("/push") { service.setPush(call.actor(),call.receive()); call.done() }
         get("/notifications") { call.respond(service.notifications(call.actor())) }

@@ -349,6 +349,62 @@ class TinderApi(
     suspend fun conversations(): List<ConversationResponse> = json.decodeFromString(request(HttpMethod.Get,"/api/conversations"))
     suspend fun messages(conversationId: String): List<MessageResponse> = json.decodeFromString(request(HttpMethod.Get,"/api/conversations/${id(conversationId)}/messages"))
     suspend fun send(conversationId: String, value: SendMessageRequest): MessageResponse = json.decodeFromString(request(HttpMethod.Post,"/api/conversations/${id(conversationId)}/messages",json.encodeToJsonElement(value)))
+    internal suspend fun sendChatAttachment(chat: String, attachment: ChatAttachment): MessageResponse {
+        require(isVibely)
+        val version = generation
+        suspend fun execute(bearer: String) = http.post(
+            config.apiUrl.trimEnd('/') + "/api/conversations/${id(chat)}/messages/attachments/${attachment.kind.route}"
+        ) {
+            checkAttachmentSession(version)
+            bearerAuth(bearer)
+            header("X-Client-Message-Id", attachment.key)
+            contentType(ContentType.parse(attachment.mime))
+            setBody(attachment.bytes)
+        }
+        val bearer = token()
+        var response = execute(bearer)
+        if (response.status == HttpStatusCode.Unauthorized) {
+            checkAttachmentSession(version)
+            response = execute(token(rejected = bearer))
+        }
+        checkAttachmentSession(version)
+        if (!response.status.isSuccess()) throw ApiFailure(response.status.value, when (response.status.value) {
+            403, 404 -> copy("Cette conversation est indisponible.", "This conversation is unavailable.")
+            400, 413, 415 -> copy("Ce fichier ou sa taille ne sont pas pris en charge.", "This file or its size is unsupported.")
+            else -> copy("Envoi interrompu. Réessaie.", "Couldn’t send. Try again.")
+        })
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    internal suspend fun fetchChatAttachment(chat: String, message: String, kind: ChatMedia): ByteArray {
+        require(isVibely)
+        val version = generation
+        suspend fun execute(bearer: String) = http.prepareGet(
+            config.apiUrl.trimEnd('/') + "/api/conversations/${id(chat)}/messages/${id(message)}/attachment"
+        ) {
+            checkAttachmentSession(version)
+            bearerAuth(bearer)
+        }.execute { response ->
+            if (response.status == HttpStatusCode.Unauthorized) return@execute null
+            if (!response.status.isSuccess()) throw ApiFailure(response.status.value, copy("Pièce jointe indisponible.", "Attachment unavailable."))
+            require(response.contentType()?.withoutParameters()?.toString() == kind.mime)
+            require((response.contentLength() ?: 0) <= kind.downloadLimit)
+            response.bodyAsChannel().readBuffer(kind.downloadLimit.toLong() + 1).readByteArray().also {
+                require(it.size in 1..kind.downloadLimit)
+            }
+        }
+        val bearer = token()
+        val bytes = execute(bearer) ?: run {
+            checkAttachmentSession(version)
+            execute(token(rejected = bearer))
+        } ?: throw ApiFailure(401, copy("Reconnecte-toi pour continuer.", "Sign in again to continue."))
+        checkAttachmentSession(version)
+        return bytes
+    }
+
+    private fun checkAttachmentSession(version: Long) {
+        if (version != generation || session == null) throw ApiFailure(401, copy("Session fermée.", "Signed out."))
+    }
     suspend fun block(uid: String) {request(HttpMethod.Post,"/api/blocks",json.encodeToJsonElement(BlockRequest(uid)))}
     suspend fun report(uid: String, reason: String, details: String) {request(HttpMethod.Post,"/api/reports",json.encodeToJsonElement(ReportRequest(uid,reason,details.takeIf {it.isNotBlank()})))}
     suspend fun unmatch(matchId: String) {request(HttpMethod.Put,"/api/matches/${id(matchId)}/unmatch")}

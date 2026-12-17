@@ -199,8 +199,11 @@ fun LiveMessages(state: LiveState) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(other.displayName, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (sharedPostId(conversation.lastMessage) != null) t("Publication partagée", "Shared post")
-                                else conversation.lastMessage ?: t("Démarrer la conversation", "Start a conversation"),
+                                when {
+                                    conversation.lastMessageType == "IMAGE" -> t("Photo", "Photo")
+                                    sharedPostId(conversation.lastMessage) != null -> t("Publication partagée", "Shared post")
+                                    else -> conversation.lastMessage ?: t("Démarrer la conversation", "Start a conversation")
+                                },
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -293,6 +296,7 @@ fun LiveMessages(state: LiveState) {
                 ) {
                     val postId = if (message.messageType == "TEXT") sharedPostId(message.content) else null
                     if (postId != null) SharedPostLink(state, postId)
+                    else if (message.messageType == "IMAGE" && state.api.isVibely) ChatPhoto(state.api, message)
                     else Text(
                         if (message.messageType == "TEXT") message.content else t("Pièce jointe", "Attachment"),
                         Modifier.padding(
@@ -347,6 +351,9 @@ fun LiveMessages(state: LiveState) {
             }
         }
         HorizontalDivider()
+        if (state.api.isVibely && state.canParticipate) {
+            key(selected.id, state.api.session?.uid) { ChatAttachmentComposer(state, selected.id) }
+        }
         Surface(color = MaterialTheme.colorScheme.surface) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

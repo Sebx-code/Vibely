@@ -66,26 +66,41 @@ internal fun CampusQueries.lockConnection(id: UUID) =
 internal fun CampusQueries.disconnect(id: UUID) =
     write("delete from private.connections where id=? and ? in(sender,recipient)",id,uid)
 internal fun CampusQueries.conversations() = rows("""
-    select c.id,p.id,p.name,last_message.content,last_message.sent_at,ph.id
+    select c.id,p.id,p.name,last_message.content,last_message.sent_at,ph.id,last_message.message_type
     from private.connections c join private.profiles p on p.id=case when sender=? then recipient else sender end
     left join private.photos ph on ph.user_id=p.id and ph.primary_photo
-    left join lateral (select content,sent_at from public.messages where conversation_id=c.id order by sent_at desc,id desc limit 1) last_message on true
+    left join lateral (select content,sent_at,message_type from public.messages where conversation_id=c.id order by sent_at desc,id desc limit 1) last_message on true
     where ? in(sender,recipient) and accepted_at is not null and private.connected(sender,recipient)
     and private.age_state(p.id)='VERIFIED' order by coalesce(last_message.sent_at,c.accepted_at) desc limit 80
 """,uid,uid) {
     ConversationResponse(getString(1),getString(1),ConversationUserSummary(getString(2),getString(3),
-        getString(6)?.let { "/api/photos/avatar/$it" }),getString(4),getTimestamp(5)?.toInstant()?.toString())
+        getString(6)?.let { "/api/photos/avatar/$it" }),getString(4),getTimestamp(5)?.toInstant()?.toString(),getString(7))
 }
-private fun ResultSet.message() = MessageResponse(getString(1),getString(2),getString(3),"TEXT",
+private fun ResultSet.message() = MessageResponse(getString(1),getString(2),getString(3),getString(7),
     getString(4),getTimestamp(5).toInstant().toString(),getTimestamp(6)?.toInstant()?.toString())
-private const val columns = "id,conversation_id,sender_id,content,sent_at,read_at"
+private const val columns = "id,conversation_id,sender_id,content,sent_at,read_at,message_type"
 internal fun CampusQueries.messages(id: UUID) = rows("""
     select $columns from public.messages where conversation_id=? order by sent_at desc,id desc limit 60
 """,id) { message() }
-internal fun CampusQueries.send(id: UUID,text: String,key: String): MessageResponse {
-    write("""insert into public.messages(conversation_id,sender_id,content,client_id) values(?,?,?,?)
-        on conflict(sender_id,conversation_id,client_id) do nothing""",id,uid,text,key)
-    return rows("select $columns from public.messages where conversation_id=? and sender_id=? and client_id=?",id,uid,key) { message() }.single()
+internal fun CampusQueries.send(id: UUID,text: String,key: String): MessageResponse = saveMessage(id, text, key, "TEXT")
+
+internal fun CampusQueries.saveMessage(
+    chat: UUID,
+    content: String,
+    key: String,
+    kind: String,
+    onInsert: (UUID) -> Unit = {}
+): MessageResponse {
+    val inserted = rows("""
+        insert into public.messages(conversation_id,sender_id,content,client_id,message_type) values(?,?,?,?,?)
+        on conflict(sender_id,conversation_id,client_id) do nothing returning $columns
+    """, chat, uid, content, key, kind) { message() }.singleOrNull()
+    if (inserted != null) {
+        onInsert(UUID.fromString(inserted.id))
+        return inserted
+    }
+    return rows("select $columns from public.messages where conversation_id=? and sender_id=? and client_id=?",
+        chat, uid, key) { message() }.single()
 }
 internal fun CampusQueries.read(id: UUID,message: UUID) =
     write("update public.messages set read_at=coalesce(read_at,now()) where conversation_id=? and id=? and sender_id<>?",id,message,uid)

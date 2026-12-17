@@ -70,3 +70,14 @@ recommandations utilisent les mêmes filtres et exclusions que la découverte. L
 meilleures correspondances lexicales de chaque page sont retournées. Sans modèle local,
 `generated` vaut false ; il ne s'agit alors pas d'une réponse générée. Avec `RAG_MODEL`,
 les extraits récupérés et la question sont envoyés à Ollama local pour une explication.
+
+## Photos en conversation Vibely
+
+Les clients envoient un fichier JPEG ou PNG (5 Mo maximum) au moyen de
+`POST /api/conversations/{id}/messages/attachments/image`, avec son `Content-Type`
+et un en-tête `X-Client-Message-Id` stable lors des nouvelles tentatives.
+L’API encode l’image en JPEG sans métadonnées et renvoie un message `IMAGE`.
+Le client récupère les octets auprès de
+`GET /api/conversations/{id}/messages/{mid}/attachment` avec sa session.
+Seuls les deux participants vérifiés d’une conversation active peuvent accéder à
+la pièce jointe. La réponse utilise `Cache-Control: private, no-store`.

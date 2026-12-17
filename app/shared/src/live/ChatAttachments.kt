@@ -1,0 +1,97 @@
+package org.example.tinder.live
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.example.tinder.api.MessageResponse
+import org.example.tinder.data.ChatAttachment
+import org.example.tinder.data.ChatMedia
+import org.example.tinder.data.TinderApi
+import org.example.tinder.data.rememberPhotoPicker
+import org.example.tinder.ui.VButton
+import org.example.tinder.ui.VTextButton
+import org.example.tinder.ui.t
+import org.jetbrains.compose.resources.decodeToImageBitmap
+
+@Composable
+internal fun ChatAttachmentComposer(state: LiveState, chat: String) {
+    var draft by remember { mutableStateOf<ChatAttachment?>(null) }
+    val owner = state.api.session?.uid
+    val current = { state.selected?.id == chat && state.api.session?.uid == owner }
+    val pick = rememberPhotoPicker(
+        onPicked = { photo ->
+            if (current() && photo != null) {
+                if (photo.mimeType == "image/jpeg" || photo.mimeType == "image/png") {
+                    draft = ChatAttachment(ChatMedia.IMAGE, photo.bytes, photo.mimeType)
+                } else {
+                    state.error = state.api.copy("Choisis une image JPEG ou PNG.", "Choose a JPEG or PNG image.")
+                }
+            }
+        },
+        onError = {
+            if (current()) state.error = state.api.copy("Impossible d’importer cette photo (5 Mo maximum).", "Can’t import this photo (up to 5 MB).")
+        }
+    )
+    val attachment = draft
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (attachment == null) {
+            VTextButton(pick, enabled = !state.busy) { Text(t("Ajouter une photo", "Add photo")) }
+        } else {
+            Text(t("Photo sélectionnée", "Photo selected"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            VTextButton({ draft = null }, enabled = !state.busy) { Text(t("Annuler", "Cancel")) }
+            VButton(
+                { state.sendChatAttachment(chat, attachment) { draft = null } },
+                enabled = !state.busy
+            ) { Text(t("Envoyer", "Send")) }
+        }
+    }
+}
+
+@Composable
+internal fun ChatPhoto(api: TinderApi, message: MessageResponse) {
+    val owner = api.session?.uid
+    var image by remember(message.id, owner) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(message.id, owner) { mutableStateOf(false) }
+    var attempt by remember(message.id, owner) { mutableStateOf(0) }
+    LaunchedEffect(message.id, owner, attempt) {
+        failed = false
+        try {
+            val bytes = api.fetchChatAttachment(message.conversationId, message.id, ChatMedia.IMAGE)
+            image = withContext(Dispatchers.Default) { bytes.decodeToImageBitmap() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    Box(
+        Modifier.size(width = 240.dp, height = 160.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        val bitmap = image
+        when {
+            bitmap != null -> Image(bitmap, t("Photo dans la conversation", "Photo in the chat"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            failed -> VTextButton({ attempt++ }) { Text(t("Recharger la photo", "Reload photo")) }
+            else -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
+    }
+}

@@ -5,14 +5,18 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.math.ceil
 import kotlin.math.max
 
 /** Decode with subsampling, strip source metadata and store a bounded, single-frame JPEG. */
-internal fun studentProofJpeg(input: ByteArray): ByteArray {
+internal fun studentProofJpeg(input: ByteArray): ByteArray =
+    privateJpeg(input, "Recadrez la photo sur le justificatif.")
+
+internal fun privateJpeg(input: ByteArray, sizeError: String): ByteArray {
     require(input.size in 1..5 * 1024 * 1024)
     try {
-        ImageIO.createImageInputStream(input.inputStream()).use { stream ->
+        MemoryCacheImageInputStream(input.inputStream()).use { stream ->
             val reader = ImageIO.getImageReaders(stream).asSequence().firstOrNull()
                 ?: throw IllegalArgumentException("Choisissez une image JPEG ou PNG.")
             try {
@@ -29,7 +33,7 @@ internal fun studentProofJpeg(input: ByteArray): ByteArray {
                 try { graphics.drawImage(image, 0, 0, Color.WHITE, null) } finally { graphics.dispose() }
                 return ByteArrayOutputStream().use { out ->
                     ImageIO.write(rgb, "jpg", out)
-                    require(out.size() <= 950_000) { "Recadrez la photo sur le justificatif." }
+                    require(out.size() <= 950_000) { sizeError }
                     out.toByteArray()
                 }
             } finally { reader.dispose() }
