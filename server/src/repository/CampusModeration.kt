@@ -22,8 +22,8 @@ internal fun CampusQueries.reports(canModerate: Boolean) = rows("""
                             and (expires_at is null or expires_at>now()))
     from private.reports r left join public.posts post on post.id=r.post_id
     join private.profiles author on author.id=coalesce(r.target,post.author_id)
-    where r.resolved_at is null order by r.created_at,r.id limit 100
-""",uid) {
+    where r.resolved_at is null and (r.post_id is not null or ?) order by r.created_at,r.id limit 100
+""",uid,canModerate) {
     ModerationReport(getString(1),getString(2),getString(3),getTimestamp(4).toInstant().toString(),
         if(getBoolean(5)) "POST" else "ACCOUNT",getString(6),getString(7),canModerate && getBoolean(8))
 }

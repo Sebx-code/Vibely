@@ -414,13 +414,16 @@ class CampusIntegrationTest {
                 assertEquals(HttpStatusCode.BadRequest,request(HttpMethod.Post,videoRoute,author,jpeg).status)
                 assertEquals(HttpStatusCode.BadRequest,request(HttpMethod.Post,videoRoute,author,movie.copyOf(movie.size-1)).status)
                 assertEquals(HttpStatusCode.Forbidden,request(HttpMethod.Post,videoRoute,reader,movie).status)
-                val videoResponse = request(HttpMethod.Post,videoRoute,author,movie,photoHeaders)
+                val gps = "GPS +04.00+009.00".toByteArray()
+                val videoResponse = request(HttpMethod.Post,videoRoute,author,movie + box("udta",gps),photoHeaders)
                 assertEquals(HttpStatusCode.Created,videoResponse.status)
                 val video = Json.decodeFromString<CommunityPost>(videoResponse.bodyAsText())
                 assertNull(video.imagePath)
                 assertTrue(video.sensitive)
                 val stream = requireNotNull(video.videoPath)
-                assertEquals(HttpStatusCode.OK,request(HttpMethod.Get,stream,reader).status)
+                val served = request(HttpMethod.Get,stream,reader)
+                assertEquals(HttpStatusCode.OK,served.status)
+                assertContentEquals(movie + box("free",ByteArray(gps.size)), served.bodyAsBytes())
                 assertEquals(HttpStatusCode.NotFound,request(HttpMethod.Get,"/api/photos/post/${video.id}").status)
                 val thread = "/api/feed/${textPost.id}/comments"
                 suspend fun discussion() = Json.decodeFromString<List<CommunityPost>>(
@@ -653,12 +656,24 @@ class CampusIntegrationTest {
                     assertEquals(bob.toString(),report.getValue("subject").jsonPrimitive.content)
                     return "$reports/" + report.getValue("id").jsonPrimitive.content + "/resolve"
                 }
-                val first = reportBob()
+                ok(HttpMethod.Post, "/api/reports", alice, """{"reportedId":"$bob","reason":"Spam"}""")
+                assertTrue(Json.parseToJsonElement(ok(HttpMethod.Get,reports,reviewer).bodyAsText()).jsonArray.isEmpty())
+                val first = DriverManager.getConnection(url,"postgres",password).use { db ->
+                    db.createStatement().use { stmt ->
+                        stmt.executeQuery("select id from private.reports where target='$bob' and resolved_at is null").use {
+                            check(it.next())
+                            "$reports/" + it.getString(1) + "/resolve"
+                        }
+                    }
+                }
                 val ban = """{"decision":"BAN"}"""
                 assertEquals(403,request(HttpMethod.Post,first,reviewer,ban).status.value)
                 assertEquals(403,request(HttpMethod.Get,sanctions,alice).status.value)
                 assertEquals(403,request(HttpMethod.Post,first,alice,ban).status.value)
-                assertEquals(409,request(HttpMethod.Post,first,reviewer,"""{"remove":true}""").status.value)
+                for (decision in listOf("""{"remove":true}""", """{"remove":false}""", """{"decision":"DISMISS"}""")) {
+                    assertEquals(403,request(HttpMethod.Post,first,reviewer,decision).status.value)
+                }
+                assertEquals(413,request(HttpMethod.Post,first,reviewer," ".repeat(65537)).status.value)
                 DriverManager.getConnection(url,"postgres",password).use { db ->
                     db.createStatement().use { it.executeUpdate("update private.reviewers set can_moderate=true where user_id='$reviewer'") }
                 }
@@ -697,7 +712,8 @@ private class FakeCampusGateway : CampusGateway {
     override suspend fun deleteAccount(uid: UUID) = error("Unexpected deletion")
     override val publishableKey = "test-publishable"
     override suspend fun identify(jwt: String): UUID = runCatching { UUID.fromString(jwt) }.getOrElse { error("Unexpected fake token") }
-    override suspend fun upload(path: String, bytes: ByteArray) = Unit
-    override suspend fun download(path: String): ByteArray = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte())
-    override suspend fun delete(path: String) = Unit
+    private val objects = java.util.concurrent.ConcurrentHashMap<String,ByteArray>()
+    override suspend fun upload(path: String, bytes: ByteArray) { objects[path] = bytes.copyOf() }
+    override suspend fun download(path: String): ByteArray = objects[path] ?: byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte())
+    override suspend fun delete(path: String) { objects.remove(path) }
 }

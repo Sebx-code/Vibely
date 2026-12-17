@@ -10,7 +10,7 @@ Appliquer la migration `20261217100000_post_albums.sql`. Les clients existants c
 
 ## Vidéo
 
-Dans Créer, choisir un MP4 de 10 Mio au maximum à la place des photos. Vérifier la vidéo avant publication. Le fichier est conservé tel quel, y compris les métadonnées éventuelles. Dans le fil, le téléchargement et la lecture nécessitent chacun une action. Fermer le lecteur libère la vidéo. Le lecteur dépend des codecs de l’appareil.
+Dans Créer, choisir un MP4 de 10 Mio au maximum à la place des photos. Vérifier la vidéo avant publication. Le serveur efface les blocs de métadonnées courants (dont udta, meta et uuid) aux niveaux fichier, film, piste et média. Seules les pistes audio et vidéo sont admises. Sans réencodage, des données peuvent subsister dans les flux ou des blocs propriétaires. Dans le fil, le téléchargement et la lecture nécessitent chacun une action. Fermer le lecteur libère la vidéo. Le lecteur dépend des codecs de l’appareil.
 
 Appliquer `20261217140000_post_video.sql` pour autoriser les MP4 dans le bucket privé post-media. `POST /api/feed/video` reçoit le fichier brut avec les mêmes en-têtes de légende et de sensibilité que la photo. Le serveur vérifie la taille, la structure des blocs MP4, la présence de données et d’une piste vidéo. Cette vérification ne décode pas les images. `GET /api/feed/{id}/video` vérifie les droits de lecture du post et sert le fichier complet. La reprise partielle d’un envoi interrompu reste à prévoir.
 

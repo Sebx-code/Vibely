@@ -181,7 +181,7 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         participant(actor) { }
         val text = body.text.trim()
         require(text.length <= 500 && '\u0000' !in text)
-        checkPostVideo(bytes)
+        validateAndScrubPostVideo(bytes)
         val id = UUID.randomUUID()
         val path = "post-media/$actor/$id.mp4"
         return storeMedia(path,bytes) {
@@ -376,11 +376,11 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         require((body.decision == null) != (body.remove == null))
         val action = body.decision ?: if (body.remove == true) "HIDE_POST" else "DISMISS"
         val target = lockReport(id) ?: conflict()
+        if (target.account != null && !moderator()) denied()
         when (action) {
             "DISMISS" -> Unit
             "HIDE_POST" -> hidePost(target.post ?: conflict())
             "SUSPEND", "BAN" -> {
-                if (!moderator()) denied()
                 val user = target.account ?: conflict()
                 if (user == actor || isStaff(user)) denied()
                 profileLock(user) ?: absent()

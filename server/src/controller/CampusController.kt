@@ -14,6 +14,26 @@ import com.sebxcode.vibely.server.exception.*
 import com.sebxcode.vibely.server.integration.supabase.CampusGateway
 import com.sebxcode.vibely.server.service.CampusService
 
+private fun tooLarge(): Nothing = throw BusinessException(413, "payload_too_large", "Requête trop volumineuse.")
+private const val MAX_JSON_BYTES = 64 * 1024
+private val requestJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+private suspend inline fun <reified T> ApplicationCall.receiveJson(): T {
+    if ((request.contentLength() ?: 0L) > MAX_JSON_BYTES) tooLarge()
+    if (!request.contentType().match(ContentType.Application.Json)) {
+        throw BusinessException(415, "unsupported_media_type", "Contenu JSON requis.")
+    }
+    // Bound the actual stream even when Content-Length is absent.
+    val bytes = receiveChannel().readBuffer(MAX_JSON_BYTES + 1L).readByteArray()
+    if (bytes.size > MAX_JSON_BYTES) tooLarge()
+    val text = try {
+        bytes.decodeToString(throwOnInvalidSequence = true)
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        throw ValidationException("Encodage UTF-8 invalide.")
+    }
+    return requestJson.decodeFromString<T>(text)
+}
+
 private suspend fun ApplicationCall.image(): ByteArray {
     val bytes = receiveChannel().readBuffer(5L*1024*1024+1).readByteArray()
     require(bytes.size in 1..5*1024*1024)
@@ -57,7 +77,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
     route("/api") {
         post("/help") {
             call.actor()
-            val question = call.receive<HelpRequest>().question.trim()
+            val question = call.receiveJson<HelpRequest>().question.trim()
             require(question.length in 1..300)
             val english = call.english()
             val passages = (if (english) guideEn else guide).retrieve(question)
@@ -68,7 +88,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         }
         post("/recommendations") {
             val user = call.actor()
-            val request = call.receive<RecommendationRequest>()
+            val request = call.receiveJson<RecommendationRequest>()
             val query = request.question.trim()
             require(query.length in 1..80)
             val page = service.explore(user,request.cursor?.let(UUID::fromString),query)
@@ -77,9 +97,9 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         }
         delete("/users/me") { service.deleteAccount(call.actor()); call.done() }
         get("/users/me") { call.respond(service.me(call.actor())) }
-        post("/users") { service.register(call.actor(),call.receive()); call.respond(HttpStatusCode.Created) }
-        put("/users/me") { service.edit(call.actor(),call.receive()); call.done() }
-        put("/users/me/interests") { service.interests(call.actor(),call.receive()); call.done() }
+        post("/users") { service.register(call.actor(),call.receiveJson()); call.respond(HttpStatusCode.Created) }
+        put("/users/me") { service.edit(call.actor(),call.receiveJson()); call.done() }
+        put("/users/me/interests") { service.interests(call.actor(),call.receiveJson()); call.done() }
         post("/users/me/photos/upload") {
             val params = call.request.queryParameters
             call.respond(HttpStatusCode.Created,service.addPhoto(call.actor(),call.image(),
@@ -100,12 +120,12 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
                 call.respondBytes(service.proof(call.actor(),call.id("uid"),call.id("version")),ContentType.Image.JPEG)
             }
             post("/verifications/{uid}/decision") {
-                call.respond(service.decide(call.actor(),call.id("uid"),call.receive()))
+                call.respond(service.decide(call.actor(),call.id("uid"),call.receiveJson()))
             }
             get("/overview") { call.respond(service.overview(call.actor())) }
             get("/audit") { call.respond(service.audit(call.actor())) }
             get("/reports") { call.respond(service.reports(call.actor())) }
-            post("/reports/{id}/resolve") { service.resolve(call.actor(),call.id(),call.receive()); call.done() }
+            post("/reports/{id}/resolve") { service.resolve(call.actor(),call.id(),call.receiveJson()); call.done() }
             get("/sanctions") { call.respond(service.sanctions(call.actor())) }
             post("/sanctions/{id}/lift") { service.lift(call.actor(),call.id()); call.done() }
         }
@@ -114,7 +134,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         get("/feed/{id}") { call.respond(service.publicPost(call.actor(),call.id())) }
         put("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),true); call.done() }
         delete("/feed/{id}/saved") { service.setPostSaved(call.actor(),call.id(),false); call.done() }
-        post("/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,call.receive<NewPost>())) }
+        post("/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),null,call.receiveJson<NewPost>())) }
         get("/photos/post/{id}/{position}") {
             call.respondBytes(service.albumPhoto(call.actor(),call.id(),
                 requireNotNull(call.parameters["position"]?.toIntOrNull())),ContentType.Image.JPEG)
@@ -152,12 +172,12 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         }
         post("/feed/{id}/reaction") { service.react(call.actor(),call.id()); call.done() }
         get("/feed/{id}/comments") { call.respond(service.comments(call.actor(),call.id())) }
-        post("/feed/{id}/comments") { service.comment(call.actor(),call.id(),call.receive<NewComment>()); call.done() }
-        post("/feed/{id}/report") { service.report(call.actor(),call.id(),call.receive<NewPost>().text,true); call.done() }
+        post("/feed/{id}/comments") { service.comment(call.actor(),call.id(),call.receiveJson<NewComment>()); call.done() }
+        post("/feed/{id}/report") { service.report(call.actor(),call.id(),call.receiveJson<NewPost>().text,true); call.done() }
         get("/circles") { call.respond(service.circles(call.actor())) }
-        post("/circles") { call.respond(HttpStatusCode.Created,service.createCircle(call.actor(),call.receive())) }
+        post("/circles") { call.respond(HttpStatusCode.Created,service.createCircle(call.actor(),call.receiveJson())) }
         get("/circles/{id}/feed") { call.respond(service.feed(call.actor(),call.id(),call.cursor("before"))) }
-        post("/circles/{id}/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),call.id(),call.receive<NewPost>())) }
+        post("/circles/{id}/feed") { call.respond(HttpStatusCode.Created,service.publish(call.actor(),call.id(),call.receiveJson<NewPost>())) }
         post("/circles/{id}/invite/{uid}") { service.invite(call.actor(),call.id(),call.id("uid")); call.done() }
         post("/circles/{id}/accept") { service.join(call.actor(),call.id()); call.done() }
         post("/circles/{id}/decline") { service.decline(call.actor(),call.id()); call.done() }
@@ -170,27 +190,27 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
             service.removeFromCircle(call.actor(),call.id(),call.id("uid"),invitation=false); call.done()
         }
         put("/circles/{id}/members/{uid}/role") {
-            service.changeRole(call.actor(),call.id(),call.id("uid"),call.receive()); call.done()
+            service.changeRole(call.actor(),call.id(),call.id("uid"),call.receiveJson()); call.done()
         }
         get("/discovery") { call.respond(service.explore(call.actor(),call.cursor("cursor"),call.request.queryParameters["interest"])) }
         get("/friends/requests") { call.respond(service.requests(call.actor())) }
         post("/friends/{uid}") { service.friend(call.actor(),call.id("uid"),false); call.done() }
         post("/friends/{uid}/accept") { service.friend(call.actor(),call.id("uid"),true); call.done() }
-        post("/blocks") { service.block(call.actor(),UUID.fromString(call.receive<BlockRequest>().blockedId)); call.done() }
+        post("/blocks") { service.block(call.actor(),UUID.fromString(call.receiveJson<BlockRequest>().blockedId)); call.done() }
         post("/reports") {
             val user = call.actor()
-            val body = call.receive<ReportRequest>()
+            val body = call.receiveJson<ReportRequest>()
             service.report(user,UUID.fromString(body.reportedId),listOfNotNull(body.reason,body.details).joinToString(" • "),false)
             call.done()
         }
         put("/matches/{id}/unmatch") { service.disconnect(call.actor(),call.id()); call.done() }
         get("/conversations") { call.respond(service.chats(call.actor())) }
         get("/conversations/{id}/messages") { call.respond(service.messages(call.actor(),call.id())) }
-        post("/conversations/{id}/messages") { call.respond(HttpStatusCode.Created,service.send(call.actor(),call.id(),call.receive())) }
+        post("/conversations/{id}/messages") { call.respond(HttpStatusCode.Created,service.send(call.actor(),call.id(),call.receiveJson())) }
         chatAttachmentRoutes(service) { actor() }
         put("/conversations/{id}/messages/{mid}/read") { service.read(call.actor(),call.id(),call.id("mid")); call.done() }
-        post("/push") { service.setPush(call.actor(),call.receive()); call.done() }
+        post("/push") { service.setPush(call.actor(),call.receiveJson()); call.done() }
         get("/notifications") { call.respond(service.notifications(call.actor())) }
-        put("/notifications/read") { service.markNoticesRead(call.actor(),call.receive()); call.done() }
+        put("/notifications/read") { service.markNoticesRead(call.actor(),call.receiveJson()); call.done() }
     }
 }
