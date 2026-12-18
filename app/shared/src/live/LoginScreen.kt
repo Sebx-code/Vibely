@@ -22,6 +22,10 @@ import com.sebxcode.vibely.resources.*
 import com.sebxcode.vibely.ui.*
 import org.jetbrains.compose.resources.painterResource
 
+internal fun normalizedLoginEmail(value: String) = value.trim()
+internal fun loginCanSubmit(email: String, password: String, busy: Boolean) =
+    !busy && normalizedLoginEmail(email).contains('@') && password.length >= 6
+
 @Composable
 internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () -> Unit) {
     val en = LocalEnglish.current
@@ -50,7 +54,7 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
             dismissButton = { VTextButton({ cancelCode() },enabled = !state.busy) { Text(t("Annuler", "Cancel")) } },
             confirmButton = { VTextButton(enabled=!state.busy && code.length==6 && (!recovery || replacement.length>=6),
                 onClick={ state.action {
-                    state.api.confirmCode(email.trim(),code,replacement.takeIf { recovery })
+                    state.api.confirmCode(normalizedLoginEmail(email),code,replacement.takeIf { recovery })
                     cancelCode()
                     signup=false
                     password=""
@@ -58,8 +62,8 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                 } }) { Text(t("Confirmer", "Confirm")) } })
     }
     val focus = LocalFocusManager.current
-    val normalizedEmail = email.trim()
-    val canSubmit = !state.busy && normalizedEmail.contains('@') && password.length >= 6
+    val normalizedEmail = normalizedLoginEmail(email)
+    val canSubmit = loginCanSubmit(email, password, state.busy)
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val submit = {
         focus.clearFocus()
