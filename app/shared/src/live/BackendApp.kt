@@ -147,6 +147,7 @@ private fun LiveShell(
     reducedMotion: Boolean,
     signOut: () -> Unit
 ) {
+    val retryScope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
 
@@ -269,6 +270,18 @@ private fun LiveShell(
                     }
 
                     Feedback(state)
+                    if (state.recoveryNeeded && !state.busy) {
+                        var probing by remember { mutableStateOf(false) }
+                        VTextButton({
+                            probing = true
+                            retryScope.launch {
+                                try { state.resumeWhenOnline() } finally { probing = false }
+                            }
+                        }, Modifier.fillMaxWidth(), enabled = !probing) {
+                            Text(if (probing) t("Vérification du réseau…", "Checking connection…")
+                                else t("Synchronisation en attente · Réessayer", "Sync pending · Retry"))
+                        }
+                    }
 
                     Box(Modifier.weight(1f).tabEntry(state.destination)) {
                         when (state.destination) {

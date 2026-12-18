@@ -11,7 +11,9 @@ class LoginInputTest {
         assertTrue(loginCanSubmit(" user@example.com ", "123456", false))
     }
     @Test fun blocksIncompleteOrBusySubmission() {
-        assertFalse(loginCanSubmit("user", "123456", false))
+        for (address in listOf("user","@example.com","user@","u@@example.com","a b@c.fr")) {
+            assertFalse(loginCanSubmit(address, "123456", false))
+        }
         assertFalse(loginCanSubmit("user@example.com", "12345", false))
         assertFalse(loginCanSubmit("user@example.com", "123456", true))
     }

@@ -23,8 +23,13 @@ import com.sebxcode.vibely.ui.*
 import org.jetbrains.compose.resources.painterResource
 
 internal fun normalizedLoginEmail(value: String) = value.trim()
+internal fun loginEmailComplete(value: String): Boolean {
+    val email = normalizedLoginEmail(value)
+    val at = email.indexOf('@')
+    return at > 0 && at < email.lastIndex && at == email.lastIndexOf('@') && email.none { it.isWhitespace() }
+}
 internal fun loginCanSubmit(email: String, password: String, busy: Boolean) =
-    !busy && normalizedLoginEmail(email).contains('@') && password.length >= 6
+    !busy && loginEmailComplete(email) && password.length >= 6
 
 @Composable
 internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () -> Unit) {
@@ -66,6 +71,7 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
     val canSubmit = loginCanSubmit(email, password, state.busy)
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val submit = {
+        showPassword = false
         focus.clearFocus()
         state.login(normalizedEmail, password, signup)
     }
@@ -137,6 +143,10 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                         keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
                         enabled = !state.busy
                     )
+                    if (email.isNotBlank() && !loginEmailComplete(email)) {
+                        Text(t("Vérifie l’adresse e-mail, par exemple nom@exemple.com.", "Check the email address, for example name@example.com."),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Spacer(Modifier.height(12.dp))
                     VField(
                         password, { password = it }, Modifier.fillMaxWidth(),
@@ -157,7 +167,7 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                         VTextButton(
                             {
                                 state.action {
-                                    if (!normalizedEmail.contains('@')) {
+                                    if (!loginEmailComplete(normalizedEmail)) {
                                         state.error = if (en) "Enter your email first." else "Entre ton adresse e-mail pour recevoir un code."
                                         return@action
                                     }
