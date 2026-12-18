@@ -14,6 +14,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import com.sebxcode.vibely.resources.*
@@ -48,7 +50,7 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
             dismissButton = { VTextButton({ cancelCode() },enabled = !state.busy) { Text(t("Annuler", "Cancel")) } },
             confirmButton = { VTextButton(enabled=!state.busy && code.length==6 && (!recovery || replacement.length>=6),
                 onClick={ state.action {
-                    state.api.confirmCode(email,code,replacement.takeIf { recovery })
+                    state.api.confirmCode(email.trim(),code,replacement.takeIf { recovery })
                     cancelCode()
                     signup=false
                     password=""
@@ -56,12 +58,12 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                 } }) { Text(t("Confirmer", "Confirm")) } })
     }
     val focus = LocalFocusManager.current
-    val canSubmit = !state.busy && email.contains('@') && password.length >= 6
+    val normalizedEmail = email.trim()
+    val canSubmit = !state.busy && normalizedEmail.contains('@') && password.length >= 6
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val submit = {
         focus.clearFocus()
-        state.login(email, password, signup)
-        password = ""
+        state.login(normalizedEmail, password, signup)
     }
 
     BoxWithConstraints(
@@ -113,6 +115,7 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                     }
                     Text(
                         if (signup) t("Créer un compte", "Create an account") else t("Se connecter", "Sign in"),
+                        modifier = Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
@@ -150,11 +153,11 @@ internal fun LoginScreen(state: LiveState, themeLabel: String, onToggleDark: () 
                         VTextButton(
                             {
                                 state.action {
-                                    if (!email.contains('@')) {
+                                    if (!normalizedEmail.contains('@')) {
                                         state.error = if (en) "Enter your email first." else "Entre ton adresse e-mail pour recevoir un code."
                                         return@action
                                     }
-                                    state.api.resetPassword(email)
+                                    state.api.resetPassword(normalizedEmail)
                                     recovery = state.api.isVibely
                                     state.notice = if (en) "If this email belongs to an account, you’ll get a recovery email." else "Si un compte est associé à cette adresse, tu recevras un e-mail de récupération."
                                 }

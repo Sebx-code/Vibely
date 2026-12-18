@@ -33,7 +33,7 @@ internal fun CommunityFeed(state: LiveState) {
     val savedOnly = state.viewingSaved
     DisposableEffect(state) { onDispose { state.viewingSaved = false } }
     val posts = if (savedOnly) state.savedPosts else state.feed
-    var hasMore by remember { mutableStateOf(true) }
+    var hasMore by remember(savedOnly) { mutableStateOf(true) }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Surface(shape = VibeShape.banner, color = MaterialTheme.colorScheme.primaryContainer) {
