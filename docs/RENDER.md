@@ -40,7 +40,7 @@ Le pilote impose `verify-full` et vérifie le certificat et le nom du pooler. L�
 
 ## Vérifier
 
-La construction Docker utilise le wrapper Kotlin du dépôt et Java 25 pour compiler et exécuter le JAR sous Linux. Pour construire l’image localement depuis la racine du dépôt, exécuter `docker build -t vibely-api .`.
+La construction Docker utilise le wrapper Kotlin du dépôt et Java 25 pour compiler et exécuter le JAR sous Linux. Seule l’étape de compilation installe curl, les certificats CA et unzip pour le premier téléchargement de la chaîne Kotlin. Pour construire l’image localement depuis la racine du dépôt, exécuter `docker build -t vibely-api .`.
 
 Après un déploiement, vérifier les réponses suivantes sur l’URL HTTPS du service.
 

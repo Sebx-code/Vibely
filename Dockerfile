@@ -1,5 +1,9 @@
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:0538ad255ad3893e3598b0b46f0314ae258481d483428c28f0ec3743602ac210 AS build
 
+# The Kotlin wrapper downloads and verifies its toolchain on a clean builder.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace
 COPY --chmod=0755 kotlin ./kotlin
 COPY libs.versions.toml ./
