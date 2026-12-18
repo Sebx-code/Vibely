@@ -480,7 +480,9 @@ class VibelyApi(
     suspend fun fetchPhotoBytes(path: String): ByteArray {
         require(path.startsWith("/api/photos/")) { "Chemin photo invalide" }
         val user = session?.uid ?: throw ApiFailure(401,copy("Session expirée.", "Session expired."))
-        imageCache.get(user,path)?.let { return it }
+        return imageCache.load(user,path) { downloadPhoto(path) }
+    }
+    private suspend fun downloadPhoto(path: String): ByteArray {
         suspend fun execute(bearer: String) = http.prepareGet(config.apiUrl.trimEnd('/') + path) {
             bearerAuth(bearer)
         }.execute { response ->
@@ -494,7 +496,6 @@ class VibelyApi(
         val bearer = token()
         val bytes = execute(bearer) ?: execute(token(rejected = bearer))
             ?: throw ApiFailure(401, copy("Session expirée.", "Session expired."))
-        if (session?.uid == user) imageCache.put(user,path,bytes)
         return bytes
     }
     suspend fun deleteAccount() {request(HttpMethod.Delete,"/api/users/me")}

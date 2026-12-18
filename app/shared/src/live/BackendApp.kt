@@ -160,27 +160,37 @@ private fun LiveShell(
             VerificationScreen(state)
         }
     }
-    LaunchedEffect(state.verification?.status) {
-        while (state.verification?.status == com.sebxcode.vibely.api.VerificationStatus.PENDING) {
-            delay(15000)
-            state.checkPendingReview()
-        }
-    }
-    LaunchedEffect(state.destination, state.selected?.id) {
-        if (state.destination == Destination.Messages) {
-            while (true) {
-                state.poll()
-                delay(if (state.api.isVibely) 30000 else 5000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, state.verification?.status, state.saveData) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (state.verification?.status == com.sebxcode.vibely.api.VerificationStatus.PENDING) {
+                delay(if (state.saveData) 60_000L else 15_000L)
+                state.checkPendingReview()
             }
         }
     }
-
-    LaunchedEffect(state.destination, state.selected?.id) {
-        val id = state.selected?.id
-        if (state.api.isVibely && state.destination == Destination.Messages && id != null) {
-            try { state.api.watchMessages(id) { state.poll() } }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { /* Le polling continue en secours. */ }
+    LaunchedEffect(lifecycle, state.destination, state.selected?.id, state.saveData) {
+        if (state.destination != Destination.Messages) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val id = state.selected?.id
+            val lock = kotlinx.coroutines.sync.Mutex()
+            suspend fun refresh() {
+                if (!lock.tryLock()) return
+                try { state.poll() } finally { lock.unlock() }
+            }
+            if (state.api.isVibely && id != null) launch {
+                try { state.api.watchMessages(id) { refresh() } }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { /* Periodic refresh remains available. */ }
+            }
+            while (true) {
+                refresh()
+                delay(when {
+                    state.saveData -> 90_000L
+                    state.api.isVibely -> 30_000L
+                    else -> 5_000L
+                })
+            }
         }
     }
 
