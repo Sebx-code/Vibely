@@ -188,6 +188,19 @@ try:
     assert request(server+"/feed/saved",token=tb) == []
     assert inbox(ta) == inbox(tb) == []
     print("Local review, photos, bookmarks, sharing, circles, notifications and blocking passed.")
+    account_export = server+"/users/me/export"
+    own = request(account_export+"?uid="+str(b),token=ta)
+    assert own["account"]["email"] == credentials_by_id[a]["email"]
+    assert any(message["content"]=="Bonjour" for message in own["sent_messages"])
+    second = request(account_export,token=tb)
+    assert second["account"]["email"] == credentials_by_id[b]["email"]
+    assert all(message["content"]!="Bonjour" for message in second["sent_messages"])
+    request(server+"/users/me","DELETE",ta,expected=[204])
+    created.remove(a)
+    request(account_export,token=ta,expected=[401])
+    remaining = next(entry for entry in request(server+"/circles",token=tb) if entry["id"]==circle["id"])
+    assert remaining["role"] == "OWNER"
+    print("Local Auth export isolation, account deletion and circle ownership passed.")
 finally:
     # Only identities generated during this invocation.
     for uid in reversed(created):

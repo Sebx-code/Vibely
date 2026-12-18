@@ -66,6 +66,7 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
     """.trimIndent())
     fun ApplicationCall.english() = request.headers[HttpHeaders.AcceptLanguage]?.startsWith("en", ignoreCase = true) == true
     val writes = RequestWindow(75)
+    val exports = RequestWindow(3)
     suspend fun ApplicationCall.actor(): UUID {
         response.header(HttpHeaders.CacheControl,"private, no-store")
         val bearer = request.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith("Bearer ") }?.substring(7)
@@ -97,6 +98,13 @@ internal fun Route.campusRoutes(service: CampusService, auth: CampusGateway) {
         }
         delete("/users/me") { service.deleteAccount(call.actor()); call.done() }
         get("/users/me") { call.respond(service.me(call.actor())) }
+        get("/users/me/export") {
+            val actor = call.actor()
+            if (!exports.accept(actor.toString())) throw TooManyRequestsException()
+            val document = service.exportAccount(actor)
+            call.response.header(HttpHeaders.ContentDisposition,"attachment; filename=Vibely-donnees.json")
+            call.respondText(document, ContentType.Application.Json)
+        }
         post("/users") { service.register(call.actor(),call.receiveJson()); call.respond(HttpStatusCode.Created) }
         put("/users/me") { service.edit(call.actor(),call.receiveJson()); call.done() }
         put("/users/me/interests") { service.interests(call.actor(),call.receiveJson()); call.done() }

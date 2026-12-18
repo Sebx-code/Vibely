@@ -70,18 +70,12 @@ internal fun VerificationScreen(state: LiveState) {
         if (inFeed) {
             VTextButton(onClick = { state.showVerification = false }) { Text(t("Fermer", "Close")) }
         } else {
+            AccountDataControls(state)
             VTextButton(onClick = state::signOut, enabled = !state.busy) { Text(t("Déconnexion", "Sign out")) }
             VTextButton(onClick = { confirmDeletion = true }, enabled = !state.busy) { Text(t("Supprimer mon compte", "Delete my account")) }
         }
     }
     if (confirmDeletion) {
-        AlertDialog(onDismissRequest = { confirmDeletion = false },
-            title = { Text(t("Supprimer ton compte ?", "Delete your account?")) },
-            text = { Text(t("Ton profil et ton justificatif seront supprimés.", "Your profile and document will be permanently deleted.")) },
-            dismissButton = { VTextButton({ confirmDeletion = false }) { Text(t("Annuler", "Cancel")) } },
-            confirmButton = { VTextButton({
-                confirmDeletion = false
-                state.action { state.api.deleteAccount(); state.signOut() }
-            }, destructive = true) { Text(t("Supprimer", "Delete")) } })
+        DeleteVibelyAccountDialog(state) { confirmDeletion = false }
     }
 }

@@ -500,6 +500,20 @@ class VibelyApi(
             ?: throw ApiFailure(401, copy("Session expirée.", "Session expired."))
         return bytes
     }
+    internal suspend fun exportAccount(): ByteArray {
+        check(isVibely)
+        return try {
+            request(HttpMethod.Get, "/api/users/me/export").encodeToByteArray()
+        } catch (failure: ApiFailure) {
+            if (failure.code != "export_too_large") throw failure
+            throw ApiFailure(
+                failure.status,
+                copy("L’export dépasse la taille maximale de l’application.", "Your export exceeds the app’s size limit."),
+                failure.code,
+            )
+        }
+    }
+
     suspend fun deleteAccount() {request(HttpMethod.Delete,"/api/users/me")}
     suspend fun markRead(conversationId: String,messageId: String) {request(HttpMethod.Put,"/api/conversations/${id(conversationId)}/messages/${id(messageId)}/read")}
     suspend fun deletePhoto(photoId: String) {request(HttpMethod.Delete,"/api/users/me/photos/${id(photoId)}")}

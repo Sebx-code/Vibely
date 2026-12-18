@@ -48,6 +48,7 @@ internal class CampusService(private val db: CampusDatabase, private val gateway
         db.tx(actor) { if (reviewer()) denied() }
         gateway.deleteAccount(actor)
     }
+    suspend fun exportAccount(actor: UUID) = db.tx(actor) { accountExport() }
     suspend fun me(actor: UUID) = db.tx(actor) { profile() ?: absent() }
     suspend fun register(actor: UUID, request: CreateUserRequest) {
         val date = request.birthDate.let { runCatching { LocalDate.parse(it) }.getOrNull() }

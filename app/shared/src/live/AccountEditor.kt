@@ -144,6 +144,16 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                 }
             }
 
+            if (create && state.api.isVibely) {
+                SectionCard(t("Confidentialité et données", "Privacy and data")) {
+                    AccountDataControls(state)
+                    VTextButton(
+                        { deleteAccount = true }, Modifier.fillMaxWidth(),
+                        enabled = !state.busy, destructive = true
+                    ) { Text(t("Supprimer mon compte", "Delete my account")) }
+                }
+            }
+
             if (!create && state.api.isVibely) {
                 SectionCard(t("Confidentialité et données", "Privacy and data")) {
                     ProfileInfo(
@@ -183,6 +193,7 @@ fun AccountEditor(state: LiveState, create: Boolean) {
                             Modifier.semantics { contentDescription = dataSaverLabel }
                         )
                     }
+                    AccountDataControls(state)
                     VTextButton(
                         { deleteAccount = true }, Modifier.fillMaxWidth(),
                         enabled = !state.busy, destructive = true
@@ -658,7 +669,9 @@ fun AccountEditor(state: LiveState, create: Boolean) {
         }
     }
 
-    if (deleteAccount) {
+    if (deleteAccount && state.api.isVibely) {
+        DeleteVibelyAccountDialog(state) { deleteAccount = false }
+    } else if (deleteAccount) {
         AlertDialog(
             onDismissRequest = { if (!state.busy) deleteAccount = false },
             modifier = Modifier.widthIn(max = 312.dp),
