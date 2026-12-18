@@ -201,7 +201,9 @@ class VibelyApi(
         }
         val expected = generation
         var bearer = token()
-        var response = execute(bearer)
+        var response = recoverRead(method, { generation == expected }, {
+            it.status.value in 502..504 && it.headers[HttpHeaders.RetryAfter] == null
+        }) { execute(bearer) }
         if (response.status == HttpStatusCode.Unauthorized && generation == expected) {
             bearer = token(rejected = bearer)
             response = execute(bearer)

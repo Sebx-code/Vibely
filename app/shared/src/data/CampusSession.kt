@@ -53,7 +53,12 @@ internal class CampusSession(private val origin: String, private val http: HttpC
             if (create) client.auth.signUpWith(Email) { email = address; password = secret }
             else client.auth.signInWith(Email) { email = address; password = secret }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { throw ApiFailure(400, copy("Connexion impossible. Vérifiez votre adresse, le mot de passe et la confirmation de votre e-mail.", "Check your email and password, and make sure you’ve confirmed your address.")) }
+        catch (e: Exception) {
+            if (e !is RestException || e.response.status.value >= 500)
+                throw ApiFailure(503,copy("Connexion interrompue. Vérifie ton réseau et réessaie.", "Connection interrupted. Check your network and try again."))
+            if (e.response.status.value == 429)
+                throw ApiFailure(429,copy("Trop de tentatives. Patiente avant de réessayer.", "Too many attempts. Wait before trying again."))
+            throw ApiFailure(400,copy("Connexion impossible. Vérifiez votre adresse, le mot de passe et la confirmation de votre e-mail.", "Check your email and password, and make sure you’ve confirmed your address.")) }
         if (create && client.auth.currentSessionOrNull()==null)
             throw ApiFailure(401,copy("Saisissez le code envoyé à votre adresse e-mail.", "Enter the code sent to your email."),"confirmation")
         return snapshot(client)
@@ -66,7 +71,12 @@ internal class CampusSession(private val origin: String, private val http: HttpC
             auth.verifyEmailOtp(purpose, address, code)
             if (newPassword!=null) auth.updateUser { password = newPassword }
         } catch(e: CancellationException) { throw e }
-        catch (_: Exception) { throw ApiFailure(400,copy("Le code est invalide ou expiré, ou le mot de passe a été refusé.", "The code is invalid or expired, or your password was rejected.")) }
+        catch (e: Exception) {
+            if (e !is RestException || e.response.status.value >= 500)
+                throw ApiFailure(503,copy("Connexion interrompue. Vérifie ton réseau et réessaie.", "Connection interrupted. Check your network and try again."))
+            if (e.response.status.value == 429)
+                throw ApiFailure(429,copy("Trop de tentatives. Patiente avant de réessayer.", "Too many attempts. Wait before trying again."))
+            throw ApiFailure(400,copy("Le code est invalide ou expiré, ou le mot de passe a été refusé.", "The code is invalid or expired, or your password was rejected.")) }
         finally { dispose(true) }
     }
 

@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) offerExitReport()
         if (savedInstanceState == null && intent.action == AndroidAlerts.OPEN_INBOX) alerts.openRequested = true
         setContent {
             CompositionLocalProvider(LocalDeviceAlerts provides alerts) {
