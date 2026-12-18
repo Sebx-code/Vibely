@@ -78,6 +78,7 @@ internal actual fun rememberAccountExportSaver(
     }
 }
 
+@OptIn(ExperimentalForeignApi::class)
 private class ExportPickerDelegate(
     private val onResult: (AccountExportResult) -> Unit,
 ) : NSObject(), UIDocumentPickerDelegateProtocol {
