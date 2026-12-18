@@ -1,4 +1,4 @@
-# Vibely • suivi du 17 décembre 2026
+# Vibely • suivi du 18 décembre 2026
 
 Le développement reste local, avec un projet Firebase de test distinct pour FCM depuis le 17 décembre. Aucun compte utilisateur exporté, aucune mise en production ni activation payante.
 
@@ -7,6 +7,13 @@ Le développement reste local, avec un projet Firebase de test distinct pour FCM
 Le serveur, la console et les appareils de développement utilisent Supabase local. Le projet Supabase gratuit de Paris (`eu-west-3`) a reçu les douze migrations jusqu’à `comment_targets`. Les versions horodatées attribuées à distance peuvent différer de celles du dépôt. Comparer les historiques par nom et contenu avant toute synchronisation par la CLI. Ne pas rejouer les migrations déjà appliquées.
 
 La [revue de sécurité](REVUE_BETA.md) décrit les corrections et leurs limites. La [configuration Render](RENDER.md) reste à déployer. Le paquet Android `com.sebxcode.vibely` est enregistré dans Firebase. Aucune invitation envoyée.
+
+## Préparation locale du 18 décembre
+
+- [Performances](PERFORMANCES_MOBILE.md) et [reprise réseau](INCIDENTS_MOBILE.md) avec limitation des transferts, suspension des synchronisations hors écran et diagnostic Android facultatif.
+- [Confidentialité](CONFIDENTIALITE.md) avec export JSON personnel, suppression et transfert de propriété des cercles. La migration `20261218100000_account_privacy.sql` est appliquée en local. Elle reste à appliquer au projet hébergé avant de mettre à jour le serveur.
+- [Interface](INTERFACE_BETA.md) avec aide à la connexion et reprise manuelle. [Distribution Android](BETA_ANDROID.md) avec séparation des sessions et des clés du coffre local et distant.
+- 49 tests JVM réussis sur le module partagé et deux scénarios externes non exécutés dans cette suite. Les 43 tests serveur ont réussi. L’export, l’isolation des comptes et la suppression ont aussi été vérifiés sur la pile Supabase locale.
 
 ## Public et accès actuels
 
@@ -100,7 +107,7 @@ Les vérifications du lot récent sont consignées dans la [charte](CHARTE_V2.md
 ### Priorités proposées pour la bêta
 
 1. **Notifications à distance.** Tester la livraison Android avec un accès direct à FCM et la simulation iOS sur une cible compatible. L’envoi réel APNs reste en attente d’une équipe Apple Developer éligible. Vérifier le consentement, le changement de compte, la déconnexion et les blocages avec deux comptes de test.
-2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de sécurité, un test de restauration et un export individuel des données. Préparer les visuels des boutiques avant publication.
+2. **Validation avant diffusion.** Sur appareils physiques Android et iOS, contrôler les deux thèmes, le texte à 200 %, le paysage, la réduction des animations, TalkBack, VoiceOver et les réseaux instables. Prévoir des essais de charge, une revue de la configuration hébergée et un test de restauration. Vérifier le fichier exporté sur des appareils physiques. Préparer les visuels des boutiques avant publication.
 
 ### Évolutions planifiées
 
@@ -111,4 +118,4 @@ La [feuille de route](VIBELY_REDESIGN_PLAN.md#évolutions-planifiées) inclut le
 - Automatiser une partie du contrôle d’âge avec possibilité de revue humaine. Évaluer la connexion avec Google.
 - Étudier les hashtags, sondages, autres pièces jointes, discussions de groupe et albums de cercle.
 
-Supabase reste local. Un éventuel transfert des données Firebase, médias, relations et restrictions historiques nécessitera un export autorisé et une validation séparée. Les commandes et prérequis sont dans le [guide de lancement](../README.md). Le commit `486d08c` conserve l’ancienne version.
+Les clients de développement utilisent Supabase local. Un éventuel transfert des données Firebase, médias, relations et restrictions historiques nécessitera un export autorisé et une validation séparée. Les commandes et prérequis sont dans le [guide de lancement](../README.md). Le commit `486d08c` conserve l’ancienne version.

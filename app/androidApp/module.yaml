@@ -12,3 +12,5 @@ settings:
   android:
     applicationId: com.sebxcode.vibely
     namespace: com.sebxcode.vibely
+    versionCode: 1
+    versionName: "0.1.0-beta.1"

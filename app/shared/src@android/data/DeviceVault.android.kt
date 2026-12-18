@@ -20,7 +20,11 @@ internal actual fun rememberDeviceVault(): DeviceVault? {
 }
 
 private class AndroidVault(context: Context) : DeviceVault {
-    private val directory = context.noBackupFilesDir
+    // Test credentials and queued messages must never cross the local/beta boundary.
+    private val beta = platformApiUrl().startsWith("https://")
+    private fun alias(key: String) = if (beta) "beta.$key" else key
+    private val directory = if (beta)
+        File(context.noBackupFilesDir, "beta").apply { mkdirs() } else context.noBackupFilesDir
     private val store by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
 
     private fun file(key: String): AtomicFile {
@@ -30,7 +34,7 @@ private class AndroidVault(context: Context) : DeviceVault {
 
     override fun read(key: String): String? {
         val encrypted = try { file(key).readFully() } catch (_: java.io.FileNotFoundException) { return null }
-        val secret = store.getKey(key,null) as? SecretKey ?: run { file(key).delete(); return null }
+        val secret = store.getKey(alias(key),null) as? SecretKey ?: run { file(key).delete(); return null }
         require(encrypted.size >= 28)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128,encrypted,0,12))
@@ -42,11 +46,11 @@ private class AndroidVault(context: Context) : DeviceVault {
         val target = file(key)
         if (value == null) {
             target.delete()
-            if (store.containsAlias(key)) store.deleteEntry(key)
+            if (store.containsAlias(alias(key))) store.deleteEntry(alias(key))
             return
         }
-        val secret = store.getKey(key,null) as? SecretKey ?: KeyGenerator.getInstance("AES","AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder(key,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        val secret = store.getKey(alias(key),null) as? SecretKey ?: KeyGenerator.getInstance("AES","AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(alias(key),KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setKeySize(256)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
             generateKey()

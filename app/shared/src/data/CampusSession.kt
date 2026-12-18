@@ -14,24 +14,42 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.*
 
-/** Only the local gateway public key is provisioned. Never persist tokens in plaintext. */
+internal const val BETA_AUTH = "https://jjrccndwxqgcvgwihtil.supabase.co"
+
+internal fun authEndpoint(origin: String, configured: String, advertised: String?): String {
+    val url = Url(origin)
+    if (url.protocol == URLProtocol.HTTP) {
+        require(url.host in setOf("localhost","10.0.2.2","127.0.0.1") && advertised == null)
+        return "http://${url.host}:54321"
+    }
+    require(origin == configured && url.protocol == URLProtocol.HTTPS && advertised == BETA_AUTH)
+    return BETA_AUTH
+}
+
+/** Only the public client key is provisioned. Never persist tokens in plaintext. */
 internal class CampusSession(private val origin: String, private val http: HttpClient, private val english: () -> Boolean = { false }) {
     private fun copy(fr: String, en: String) = if (english()) en else fr
     private var sdk: SupabaseClient? = null
     private suspend fun client(): SupabaseClient {
         sdk?.let { return it }
-        val host = Url(origin).host
-        require(host in setOf("localhost","10.0.2.2","127.0.0.1"))
+        val configured = platformApiUrl().trimEnd('/')
+        val local = Url(origin).protocol == URLProtocol.HTTP
+        if (local) authEndpoint(origin,configured,null)
+        else require(origin == configured && Url(origin).protocol == URLProtocol.HTTPS)
         val config = http.get(origin.trimEnd('/') + "/api/mobile-config")
         val unavailable = copy("Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.", "Sign-in is temporarily unavailable. Try again shortly.")
         if (config.status != HttpStatusCode.OK) throw ApiFailure(503, unavailable)
         val body = config.bodyAsText()
-        val key = try {
-            (Json.parseToJsonElement(body) as? JsonObject)?.get("publishableKey") as? JsonPrimitive
-        } catch (_: IllegalArgumentException) { null }
-        if (key == null || !key.isString || key.content.isBlank()) throw ApiFailure(503, unavailable)
-        return createSupabaseClient("http://$host:54321", key.content) {
-            // Share the API transport so Auth and Realtime follow the same local proxy rules.
+        val configJson = try {
+            Json.parseToJsonElement(body).jsonObject
+        } catch (_: IllegalArgumentException) { throw ApiFailure(503,unavailable) }
+        val key = configJson["publishableKey"] as? JsonPrimitive
+        if (key == null || !key.isString || key.content.isBlank() ||
+            (!local && !key.content.startsWith("sb_publishable_"))) throw ApiFailure(503, unavailable)
+        val endpoint = try {
+            authEndpoint(origin,configured,(configJson["supabaseUrl"] as? JsonPrimitive)?.content)
+        } catch (_: IllegalArgumentException) { throw ApiFailure(503,unavailable) }
+        return createSupabaseClient(endpoint, key.content) {
             httpEngine = http.engine
             install(Auth) {
                 autoSaveToStorage = false
